@@ -154,6 +154,9 @@ r=await page.evaluate(()=>{
     const hb=budget(ym),hh=heroCard(hb,ym),pcc=periodCalc(hb,ym),rem=r2(sum(hb.cats,k=>Math.max(0,k.varLimit-k.manual)));res.bal=accBal(ac)===480&&/Zostało|Brakuje/.test(hh)&&hh.includes('480')&&/Gdybyś wykorzystała wszystko/.test(hh)&&hh.includes('class="gauge cats"')&&(rem<=0.5||/zostało <b>/.test(hh))&&catAvg(c)===null}
   {const pp=phaseProg(),g=[1,2,3,4].map(phaseGuide);U.tab='cele';render();const cv=document.querySelector('#view').innerHTML;res.phase=pp.total>=0&&pp.total<=1&&g.every(x=>Array.isArray(x)&&x.length>0)&&/Postęp planu/.test(cv)&&/class="pg"/.test(cv)}
   {const ins=insights();if(ins.length){const x=ins[0],n0=ins.length;ACT.insGo({id:x.id});const sh=document.querySelector('#sheet');if(sh.open)sh.close();res.insRead=S.insRead[x.id]===1&&insights().length===n0&&/class="ins [a-z]+ read"/.test(insCard(0))}else res.insRead=true}
+  {const ym=ymNow(),ii=S.settings.incomes[0],mm=M(ym),pl=ii.amount,t0=income(ym).total,r0=income(ym).rows.find(r=>r.id===ii.id).amount;ii.fv={tax:10,zus:100};mm.fv={[ii.id]:pl+3000};
+    const n1=r2((pl+3000)*0.9-100),i1=income(ym);res.fv=i1.rows.find(r=>r.id===ii.id).amount===Math.min(n1,pl)&&r2(i1.total-t0)===r2(n1-r0)&&(n1>pl?i1.auto.length===1&&r2(i1.auto[0].amount)===r2(n1-pl):true)&&r2(surplusInfo(ym).extra)===r2(i1.extra);
+    mm.fv[ii.id]=pl/2;const i2=income(ym);res.fvLow=i2.auto.length===0&&i2.rows.find(r=>r.id===ii.id).amount===r2(pl/2*0.9-100);delete mm.fv;delete ii.fv}
   U.tab='transakcje';U.tx.seg='wnioski';render();res.impCard=document.querySelector('#view').innerHTML.includes('data-chart="imp"');
   U.tab='start';render();return res});
 ok(Object.values(r).every(Boolean),'inwestycje (pozycja, pula, rozdzielenie, wycena, widget w Celach), duplikaty, rata z Historii zamiast odhaczenia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));

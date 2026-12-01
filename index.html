@@ -940,10 +940,18 @@ const debt=id=>S.debts.find(d=>d.id===id);
 const item=id=>S.items.find(i=>i.id===id);
 const itemAmt=(it,ym)=>it.nextAmount!=null&&validYM(it.nextFrom)&&ym>=it.nextFrom?it.nextAmount:it.amount;
 const cushion=()=>S.goals.cushion.cash+S.goals.cushion.account;
+/* Dochód z faktury: źródło z i.fv={tax,zus}; w okresie wpisuje się kwotę FV (months[ym].fv[id]).
+   Na rękę = FV − podatek (tax% kwoty) − stałe potrącenia. Do wysokości planu (i.amount) to stały wpływ, reszta to automatyczna nadwyżka. */
+const fvNet=(i,amt)=>r2(amt-amt*(+(i.fv||{}).tax||0)/100-(+(i.fv||{}).zus||0));
 function income(ym){
-  const m=M(ym),rows=S.settings.incomes.filter(i=>!validYM(i.from)||ym>=i.from).map(i=>({id:i.id,name:i.name,day:i.day,amount:m.inc?.[i.id]??i.amount}));
-  const base=sum(rows,r=>r.amount),extra=sum(m.extras,e=>e.amount);
-  return{rows,base,extra,total:base+extra};
+  const m=M(ym),auto=[];
+  const rows=S.settings.incomes.filter(i=>!validYM(i.from)||ym>=i.from).map(i=>{
+    const fv=i.fv&&m.fv&&m.fv[i.id]!=null?+m.fv[i.id]:null;
+    if(fv!=null){const net=fvNet(i,fv);if(net>i.amount+0.005)auto.push({id:i.id,name:i.name,amount:r2(net-i.amount)});return{id:i.id,name:i.name,day:i.day,amount:Math.max(0,Math.min(net,i.amount)),fv,net,fvOn:true}}
+    return{id:i.id,name:i.name,day:i.day,amount:m.inc?.[i.id]??i.amount,fvOn:!!i.fv};
+  });
+  const base=sum(rows,r=>r.amount),extra=sum(m.extras,e=>e.amount)+sum(auto,a=>a.amount);
+  return{rows,base,extra,total:base+extra,auto};
 }
 const assetVal=a=>a.value==null?null:a.qty!=null?a.qty*a.value:a.value;
 function budget(ym){
@@ -977,7 +985,7 @@ function bilans(ym){
   return{base:inc.base,raty,limit:b.limit,jar,net:inc.base-raty-b.limit-jar};
 }
 function surplusInfo(ym){
-  const extra=sum(M(ym).extras,e=>e.amount);
+  const extra=income(ym).extra;
   const alloc=sum(S.debtEvents.filter(e=>e.kind==='nadplata'&&perOf(e.date)===ym),e=>e.amount)
     +sum(S.goalEvents.filter(e=>e.goal==='cushion'&&e.amount>0&&perOf(e.date)===ym),e=>e.amount);
   return{extra,alloc,free:Math.max(0,r2(extra-alloc))};
@@ -1497,6 +1505,7 @@ function calcCard(b,ym){
   return`<section class="card calc"><div class="h"><span>Wyliczenie okresu</span><small>${perLabel(ym)}</small></div>
     ${H('Wpływy','+'+zl(inc.total))}
     ${inc.rows.map(r=>R(esc(r.name),r.day?`stały · ${r.day}. dnia`:'stały','+'+zl(r.amount))).join('')}
+    ${inc.auto.map(a=>R('Nadwyżka z faktury · '+esc(a.name),'policzona sama','+'+zl(a.amount))).join('')}
     ${m.extras.length?m.extras.map(e=>R(esc([e.src,e.note].filter(Boolean).join(' · ')||'Nadwyżka'),`nadwyżka · ${dLabel(e.date)}`,'+'+zl(e.amount))).join(''):R('Nadwyżki','nieregularne — brak w tym okresie','+'+zl(0),'mute')}
     ${H('Raty',neg(pc.ratyPaid),pc.ratyDue>0.5?`zapłacone · do zapłaty jeszcze ${zl(pc.ratyDue,0)}`:'zapłacone')}
     ${ps.map(p=>R(esc(p.name),p.paid?'zapłacona':`nie zapłacono — nie liczę${p.date?' · termin '+dLabel(p.date):''}`,p.paid?neg(p.amount):zl(p.amount),p.paid?'':p.late?'bad':'mute','data-act="tab" data-tab="dlugi"')).join('')||R('Brak rat w tym okresie','',zl(0),'mute')}
@@ -1687,8 +1696,9 @@ function incomeCard(ym){
   const inc=income(ym),m=M(ym),t=target();
   const to=t.type==='debt'?esc(t.debt.name):t.type==='cushion'?'poduszka':null;
   return`<section class="card"><div class="h"><span>Dochód — ${ymLabel(ym)}</span><button class="link" data-act="incomeEdit">zmień</button></div>
-    ${inc.rows.map(r=>`<div class="kv"><span>${esc(r.name)}${r.day?` <small>· wpływ ${r.day}. dnia</small>`:''}</span><span class="am num">${ed(`settings.incomes[${r.id}].amount`,`Dochód: ${r.name}`,zl(r.amount))}</span></div>`).join('')}
+    ${inc.rows.map(r=>`<div class="kv"><span>${esc(r.name)}${r.day?` <small>· wpływ ${r.day}. dnia</small>`:''}${r.fvOn?`<small style="display:block">${r.fv!=null?`faktura ${zl(r.fv)} → na rękę ${zl(r.net)}`:'plan — faktura za ten okres jeszcze niewpisana'} · <button class="link" data-act="fvEdit" data-id="${r.id}">${r.fv!=null?'zmień':'wpisz fakturę'}</button></small>`:''}</span><span class="am num">${ed(`settings.incomes[${r.id}].amount`,`Dochód: ${r.name}`,zl(r.amount))}</span></div>`).join('')}
     <div class="kv"><span>Nadwyżki <small>· nieregularne</small></span><span class="am num">${zl(inc.extra)}</span></div>
+    ${inc.auto.map(a=>`<div class="row" style="padding-left:14px;min-height:46px"><span class="rt"><b>Nadwyżka z faktury · ${esc(a.name)}</b><small>policzona sama: ponad plan stałego wpływu</small></span><span class="am num good">+${zl(a.amount)}</span></div>`).join('')}
     ${m.extras.map(e=>`<button class="row" data-act="surplusEdit" data-id="${e.id}" style="padding-left:14px;min-height:46px"><span class="rt"><b>${esc(e.src||'Nadwyżka')}${e.note?' · '+esc(e.note):''}</b><small>${dLabel(e.date)}</small></span><span class="am num good">+${zl(e.amount)}</span></button>`).join('')}
     <div class="kv total"><span>Razem</span><span class="am num">${zl(inc.total)}</span></div>
     <div class="btns"><button class="btn primary sm" data-act="surplusAdd">+ Dodaj nadwyżkę</button></div>
@@ -2279,14 +2289,28 @@ const ACT={
       onSubmit(v){m.inc=m.inc||{};for(const r of inc.rows){const def=S.settings.incomes.find(i=>i.id===r.id).amount,x=v['i_'+r.id];if(x===def)delete m.inc[r.id];else m.inc[r.id]=x}}});
   },
   incAdd(){ACT.incEdit({})},
+  fvEdit(d){
+    const i=S.settings.incomes.find(x=>x.id===d.id);if(!i)return;const m=M(U.ym),zi=S.items.find(x=>/zus/i.test(x.name));
+    sheet({title:`Faktura — ${esc(i.name)}`,desc:`Okres ${perLabel(U.ym)}. Wpisz kwotę faktury — podatek i potrącenia odejmę sama, a to, co wyjdzie ponad plan (${zl(i.amount)}), policzę jako nadwyżkę.`,submit:'Zapisz fakturę',fields:[
+      {k:'amount',label:'Kwota faktury netto (bez VAT)',type:'amount',value:m.fv?.[i.id]??'',req:1,min:0,auto:1},
+      {k:'tax',label:'Podatek (% kwoty faktury)',type:'amount',suf:'%',value:i.fv?.tax??'',req:1,min:0,max:100,half:1,hint:'Zapamiętam na kolejne miesiące.'},
+      {k:'zus',label:'Stałe potrącenia',type:'amount',value:i.fv?.zus??0,min:0,half:1,hint:zi?`„${esc(zi.name)}” (${zl(zi.amount,0)}) masz już w kosztach stałych — zostaw 0, żeby nie liczyć go dwa razy.`:'Np. ZUS, jeśli nie masz go w kosztach stałych.'}],
+      extra:'<p class="meta" id="fvOut"></p>',
+      onSubmit(v){i.fv={tax:v.tax||0,zus:v.zus||0};m.fv=m.fv||{};m.fv[i.id]=v.amount;if(m.inc)delete m.inc[i.id]},
+      onDelete:m.fv&&m.fv[i.id]!=null?()=>{delete m.fv[i.id];done();toast('Faktura usunięta — wraca plan stałego wpływu')}:null,delLabel:'Usuń fakturę z tego okresu'});
+    const f=$('#sheet form'),el=$('#fvOut'),upd=()=>{const a=parseAmt(f.elements.amount.value),t=parseAmt(f.elements.tax.value)||0,z=parseAmt(f.elements.zus.value)||0;if(!(a>0)){el.textContent='';return}
+      const net=r2(a-a*t/100-z),d=r2(net-i.amount);el.innerHTML=`Podatek ${zl(r2(a*t/100))}${z>0?` · potrącenia ${zl(z)}`:''} → na rękę <strong>${zl(net)}</strong>. ${d>0.005?`Stały wpływ ${zl(i.amount)} + nadwyżka <strong>${zl(d)}</strong>.`:d<-0.005?`To o ${zl(-d)} mniej niż plan — wpływ w tym okresie będzie niższy.`:'Dokładnie tyle, ile w planie.'}`};
+    f.addEventListener('input',upd);upd();
+  },
   incEdit(d){
     const st=S.settings,i=st.incomes.find(x=>x.id===d.id);
     sheet({title:i?esc(i.name):'Nowy stały dochód',fields:[
       {k:'name',label:'Nazwa',value:i?.name,req:1,auto:!i,ph:'np. Wynagrodzenie'},
       {k:'amount',label:'Kwota miesięcznie',type:'amount',value:i?.amount,req:1,min:0,half:1},
       {k:'day',label:'Dzień wpływu',type:'num',value:i?.day??'',min:1,max:31,ph:'opcjonalnie',half:1},
-      {k:'from',label:'Od miesiąca',value:i?.from||'',ph:'RRRR-MM',ym:1,hint:'Zostaw puste, jeśli dochód już wpływa. Z datą — dochód planowany od tego miesiąca.'}],
-      onSubmit(v){if(i)Object.assign(i,v);else st.incomes.push(Object.assign({id:uid()},v))},
+      {k:'from',label:'Od miesiąca',value:i?.from||'',ph:'RRRR-MM',ym:1,hint:'Zostaw puste, jeśli dochód już wpływa. Z datą — dochód planowany od tego miesiąca.'},
+      {k:'fvOn',label:'Dochód z faktury — kwota co miesiąc inna, wpisywana w Budżecie',type:'check',value:!!i?.fv}],
+      onSubmit(v){const on=v.fvOn;delete v.fvOn;const t=i||Object.assign({id:uid()},v);if(i)Object.assign(i,v);else st.incomes.push(t);if(on){if(!t.fv)t.fv={zus:0}}else delete t.fv},
       onDelete:i?()=>{st.incomes=st.incomes.filter(x=>x.id!==i.id);done()}:null});
   },
   srcEdit(){sheet({title:'Źródła nadwyżek',desc:'Lista do wyboru przy dodawaniu nadwyżki. Oddziel przecinkami.',fields:[{k:'src',label:'Źródła',value:S.settings.surplusSources.join(', '),req:1}],
@@ -3175,6 +3199,7 @@ Zasady:
 - Operacja (\`ledger\`): \`amount\` ujemne = obciążenie, dodatnie = wpływ. \`type\`: zakup, przelew, gotowka, oplata, zwrot (te mogą wejść do budżetu), wlasny, wewn (ruch między własnymi kontami), dlug (spłata), inwest, wplyw, wplywwl.
 - \`inB:true\` = licz w budżecie (tylko z kategorią w \`cat\`). \`fx\` = id kosztu stałego, który ta operacja opłaca (oznacza go jako zapłacony w tym okresie). \`once:true\` = jednorazowy, poza limitem kategorii. \`imp:true\` = impuls. \`plan\` = id planu wydatku. \`q:true\` = do weryfikacji. \`rec:{"days":30}\` = regularna płatność powtarzana co tyle dni — pojawia się w Płatnościach w przewidywanym terminie, a kolejna operacja z wyciągu o tym samym tytule odhacza ją sama.
 - Jedną operację można rozbić na kilka kategorii: \`"split":[{"cat":"ID_KATEGORII","amount":12.34,"note":"co to"}]\` — kwoty dodatnie, ich suma musi równać się kwocie operacji (bez znaku). Dotyczy tylko wydatków liczonych w budżecie.
+- Dochód z faktury: \`months.OKRES.fv.ID_DOCHODU\` = kwota faktury netto za ten okres; aplikacja sama odejmie podatek i policzy nadwyżkę ponad plan.
 - Koszt stały bez operacji na wyciągu oznaczasz przez \`months.OKRES.paid.ID\` (true) albo \`months.OKRES.fixed.ID\` (faktyczna kwota). OKRES to klucz okresu z nagłówka (np. 2026-11 = 10.11–9.12).
 - Pozycja budżetu (\`items\`): \`type\` fix = koszt stały, var = limit zmienny, res = rezerwa. Zmianę ceny od przyszłego okresu zapisz jako \`nextAmount\` i \`nextFrom\` (klucz okresu).
 - Nie zmieniaj sald długów, zdarzeń spłat, sald poduszki ani pól \`dev\`, \`exp\`, \`k\`, \`lid\`. Jeśli coś takiego trzeba poprawić, opisz to słowami w \`note\` — zrobi to Claude Code na podstawie wyciągów.

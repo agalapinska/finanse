@@ -104,6 +104,10 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 - `phaseGuide(n)` generuje wskazówki dla fazy z danych ostatniego pełnego okresu (przed `settings.estFrom` — okresu w toku): saldo i oprocentowanie długów, faktycznie zapłacone raty i nadpłaty, nadwyżka okresu, kategorie ponad limit, tempo i liczba miesięcy, próg poduszki względem realnych kosztów. Żadnych tekstów na sztywno o kwotach — wszystko liczy się przy renderze.
 - Wnioski (`insCard`): stuknięcie (`insGo`) zapisuje `S.insRead[id]`, przenosi do miejsca, którego wniosek dotyczy (Budżet, lista transakcji, wykres), i gasi oznaczenie „nowe”; przeczytane zostają na liście przygaszone. Trwałe ukrycie to nadal `S.dismissed` (przycisk ×).
 
+## Dochód z faktury
+
+Źródło dochodu z `i.fv={tax,zus}` (pole wyboru w edycji dochodu) działa „z faktury”: w Budżecie → Dochód użytkowniczka wpisuje kwotę FV za okres (`months[ym].fv[id]`, `ACT.fvEdit`). `income(ym)` liczy „na rękę” = FV − `tax`% − `zus`; do wysokości planu (`i.amount`) to stały wpływ, reszta trafia do `income().auto` i `extra` jako automatyczna nadwyżka (widzi ją też `surplusInfo`). Bez wpisanej faktury obowiązuje plan. ZUS jest u niej osobnym kosztem stałym — potrącenie `zus` zostaje 0, żeby nie liczyć go dwa razy.
+
 ## Wyliczenie okresu (Start)
 
 **Zasada użytkowniczki (2026-12-01): do rachunku wchodzi tylko to, co oznaczone jako zapłacone.** `periodCalc(b,ym)` liczy wynik okresu z zapłaconych rat (`payments().paid`), zapłaconych kosztów stałych (`fixPaid`: podpięte w Historii, odhaczone w Płatnościach albo z kwotą wpisaną w oknie pozycji), wpłaconego słoika, rezerw, całego budżetu zmiennego i jednorazowych. Niezapłacone pozycje planu są w `pending` i pokazują się osobno („po ich zapłaceniu zostanie…”) — nie odejmuj ich od głównej liczby. `calcCard` bierze liczby wyłącznie z `periodCalc`; licznik na górze — patrz „Licznik na Starcie”.
