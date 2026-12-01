@@ -1541,7 +1541,7 @@ function verifyCard(){
 }
 function vStart(){
   const ym=U.ym,b=budget(ym);
-  return`<div class="col" style="margin-bottom:12px">${roadStrip()}${phaseBanner()}</div>
+  return`<div class="col" style="margin-bottom:12px">${phaseBanner()}</div>
   <div class="cols"><div class="col">${setupCard()}${heroCard(b,ym)}${calcCard(b,ym)}${verifyCard()}${dupCard()}<div class="duo">${targetCard()}${nextPayCard()}</div>${surplusBanner(ym)}${revBanner()}${quickCard(b,ym)}</div>
   <div class="col">${quarCard()}${cardCard(ym)}${recentCard(ym)}${S.expenses.length?insCard(2):''}${paymentsCard(ym)}</div></div>
   <div class="col" style="margin-top:12px">${periodFoot()}</div>`;
@@ -1717,7 +1717,7 @@ function vCele(){
   const ph=cu>=mc*6?'6 miesięcy':cu>=mc*3?'3 miesiące':cu>=mc?'1 miesiąc':'poniżej 1 miesiąca';
   const jn=j.monthly>0&&j.balance<j.target?Math.ceil((j.target-j.balance)/j.monthly):null;
   const mk=(f,l,v)=>`<span class="mk" style="left:calc(${f*100}% - 1px)"></span><span class="lb ${f===1?'end':''} ${cu>=v?'hit':''}" style="left:${f*100}%">${l}<br>${zl(v,0)}</span>`;
-  return`<div class="cols"><div class="col">
+  return`<div class="col" style="margin-bottom:12px">${roadStrip()}</div><div class="cols"><div class="col">
     <section class="card"><div class="h"><span>Poduszka bezpieczeństwa</span>${mc>0?`<span class="badge soft">${ph}</span>`:''}</div>
       <div class="big">${fmt(cu,0)}<small> zł</small></div>
       ${mc>0?`<div class="phasebar"><div class="bar"><i style="width:${clamp(cu/(mc*6),0,1)*100}%"></i></div>${mk(1/6,'1 msc',mc)}${mk(.5,'3 msc',mc*3)}${mk(1,'6 msc',mc*6)}</div>`
@@ -2298,8 +2298,8 @@ const ACT={
   },
   dupLog(){
     const L=[...S.dupLog].reverse();
-    sheet({title:'Połączone automatycznie',desc:`Ta sama kwota wpisana ręcznie i zaksięgowana z wyciągu — zostawiłam operację z wyciągu, a z ręcznego wpisu przeniosłam kategorię i notatkę. Razem ${zl(sum(L,x=>x.e.amount))}.`,submit:'Gotowe',fields:[],
-      extra:L.map(x=>`<div class="kv"><span>${esc(x.title||x.e.note||'Wydatek')}<small style="display:block">ręcznie ${dLabel(x.e.date)}${x.e.note?' · '+esc(x.e.note):''} · połączono ${dLabel(x.at)}</small></span><span class="am num" style="display:flex;align-items:center;gap:8px">${zl(x.e.amount)}<button type="button" class="link" style="font-size:13px" data-act="dupRestore" data-id="${x.id}">przywróć</button></span></div>`).join('')||'<div class="empty">Nic jeszcze nie połączono.</div>',
+    sheet({title:'Ręczne wpisy zdjęte z budżetu',desc:`Duplikaty operacji z wyciągu oraz wpisy, których na wyciągach nie ma — źródłem są wyciągi. Razem ${zl(sum(L,x=>x.e.amount))}. Każdy wpis możesz przywrócić.`,submit:'Gotowe',fields:[],
+      extra:L.map(x=>`<div class="kv"><span>${esc(x.title||x.e.note||'Wydatek')}<small style="display:block">ręcznie ${dLabel(x.e.date)}${x.e.note&&x.e.note!==x.title?' · '+esc(x.e.note):''} · ${x.l?'połączono z wyciągiem':'brak na wyciągach'}</small></span><span class="am num" style="display:flex;align-items:center;gap:8px">${zl(x.e.amount)}<button type="button" class="link" style="font-size:13px" data-act="dupRestore" data-id="${x.id}">przywróć</button></span></div>`).join('')||'<div class="empty">Nic jeszcze nie połączono.</div>',
       onSubmit(){}});
   },
   dupRestore(d){
@@ -2770,7 +2770,7 @@ function ledRows(ym){
 function vHistoria(){
   const ym=U.ym,banks=ledBanks(),seg=`<div class="seg wide">${[['ops','Operacje'],['plany',`Plany wydatków${S.plans.length?` (${S.plans.length})`:''}`]].map(([k,l])=>`<button data-act="hSeg" data-s="${k}" aria-pressed="${U.h.seg===k}">${l}</button>`).join('')}</div>`;
   if(U.h.seg==='plany')return seg+vPlany();
-  return`${seg}${dupCard()}${S.dupLog.length?`<div class="meta" style="margin:0 0 10px"><button class="link" data-act="dupLog">Połączone automatycznie: ${S.dupLog.length} ${plural(S.dupLog.length,'duplikat','duplikaty','duplikatów')}</button></div>`:''}<div class="txbar"><label class="search">${ico('search',20)}<input id="hQ" data-h="q" placeholder="Szukaj: tytuł, notatka, bank, kategoria" autocomplete="off" aria-label="Szukaj w historii" value="${esc(U.h.q)}"></label>
+  return`${seg}${dupCard()}${S.dupLog.length?`<div class="meta" style="margin:0 0 10px"><button class="link" data-act="dupLog">Ręczne wpisy zdjęte z budżetu: ${S.dupLog.length}</button></div>`:''}<div class="txbar"><label class="search">${ico('search',20)}<input id="hQ" data-h="q" placeholder="Szukaj: tytuł, notatka, bank, kategoria" autocomplete="off" aria-label="Szukaj w historii" value="${esc(U.h.q)}"></label>
     <button class="btn primary" data-act="ledAdd" aria-label="Dodaj operację">${ico('plus',20)}</button></div>
   <div class="fchips">${LF.map(([k,l])=>`<button class="fchip" data-act="ledF" data-f="${k}" aria-pressed="${U.h.f===k}">${l}${k==='q'&&S.ledger.some(x=>x.q)?` (${S.ledger.filter(x=>x.q).length})`:''}</button>`).join('')}</div>
   <div class="fchips"><select class="fchip" data-change="ledYm" aria-label="Miesiąc"><option value="">Wszystkie miesiące</option>${[...new Set(S.ledger.map(x=>x.date.slice(0,7)))].sort().reverse().map(m=>`<option value="${m}" ${U.h.ym===m?'selected':''}>${ymLabel(m)}</option>`).join('')}</select>
@@ -3187,7 +3187,7 @@ function notifs(){
   for(const a of S.accounts){const st=accStat(a);if(st.penEst>0)out.push({tone:'bad',t:`${a.name}: rosną odsetki karne`,d:`szacunek ok. ${zl(st.penEst)} — rata po terminie`,act:'tab',tab:'ustawienia'})}
   const q=S.ledger.filter(l=>l.q).length+S.quarantine.length;if(q)out.push({tone:'info',t:`${q} ${plural(q,'pozycja czeka','pozycje czekają','pozycji czeka')} na weryfikację`,d:'operacje oznaczone na bursztynowo',act:'verGo',f:'q'});
   const pend=S.ledger.filter(l=>l.ins&&!l.ins.done);if(pend.length)out.push({tone:'info',t:`Ubezpieczenia: ${pend.length} ${plural(pend.length,'wydatek czeka','wydatki czekają','wydatków czeka')} na zwrot`,d:zl(sum(pend,l=>-l.amount)),act:'txSeg',s:'ubezp'});
-  const dl=S.dupLog.filter(x=>dayNum(today())-dayNum(x.at)<=14);if(dl.length)out.push({tone:'info',t:`Połączono automatycznie ${dl.length} ${plural(dl.length,'duplikat','duplikaty','duplikatów')}`,d:`${zl(sum(dl,x=>x.e.amount))} mniej w budżecie — ręczny wpis i ten sam z wyciągu`,act:'dupLog'});
+  const dl=S.dupLog.filter(x=>dayNum(today())-dayNum(x.at)<=14);if(dl.length)out.push({tone:'info',t:`Zdjęto z budżetu ${dl.length} ${plural(dl.length,'ręczny wpis','ręczne wpisy','ręcznych wpisów')}`,d:`${zl(sum(dl,x=>x.e.amount))} mniej w budżecie — źródłem są wyciągi; każdy da się przywrócić`,act:'dupLog'});
   const dp=dupPairs().length;if(dp)out.push({tone:'warn',t:`${dp} ${plural(dp,'możliwy duplikat','możliwe duplikaty','możliwych duplikatów')} w budżecie`,d:'ta sama kwota wpisana ręcznie i z wyciągu',act:'tab',tab:'historia'});
   if(invStale())out.push({tone:'info',t:'Inwestycje: czas na comiesięczną aktualizację wartości',d:invLast()?`ostatnia wycena z ${dLabel(invLast())}`:'pozycje nie mają jeszcze wyceny',act:'tab',tab:'inwestycje'});
   const ipl=invPool().left;if(ipl>0.005&&S.inv.pos.length)out.push({tone:'info',t:`Inwestycje: ${zl(ipl,0)} czeka na rozdzielenie`,d:'przelewy z Historii, których nie przypisałaś do pozycji',act:'tab',tab:'inwestycje'});
