@@ -664,6 +664,7 @@ dialog footer .primary{flex:1.5 1 0}
 .calc .cl.mute .v{color:var(--muted);font-weight:500}
 .calc .cl.bad .v{color:var(--danger)}
 .calc .d{display:block;font-size:11.5px;font-weight:600}
+.steps{margin:10px 0 0;padding-left:20px;display:grid;gap:6px;font-size:14px;color:var(--text-2)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -1768,7 +1769,7 @@ function vUstawienia(){
   const dirty=S.updatedAt&&(!st.lastExport||S.updatedAt>st.lastExport),stale=dirty&&(!st.lastExport||Date.now()-st.lastExport>14*864e5);
   const srow=(act,t,sub,am,id)=>`<button class="srow" data-act="${act}" ${id?`data-id="${id}"`:''}><span class="rt"><b>${t}</b>${sub?`<small>${sub}</small>`:''}</span>${am?`<span class="am num">${am}</span>`:''}<span class="chev">${ico('r',18)}</span></button>`;
   return`<div class="cols"><div class="col">
-    ${editCard()}
+    ${editCard()}${chatCard()}
     <section class="card"><div class="h"><span>Dane i urządzenia</span>${dirty?'<span class="badge warn">zmiany poza plikiem</span>':st.lastExport?'<span class="badge soft">plik aktualny</span>':''}</div>
       <div class="kv"><span>Autozapis na tym urządzeniu</span><span class="am">${STORE_OK?'włączony':'niedostępny'}</span></div>
       <div class="kv"><span>Ostatnia zmiana</span><span class="am">${tsLabel(S.updatedAt)}</span></div>
@@ -2436,6 +2437,15 @@ const ACT={
     a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
     render();toast(`Zapisano plik ${name}`);
   },
+  async chatExport(){
+    const name=`finanse-dla-claude-${today()}.md`,text=chatDoc();let file=null;try{file=new File([text],name,{type:'text/markdown'})}catch(e){}
+    if(file&&matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]})){
+      try{await navigator.share({files:[file],title:'Finanse — plik dla Claude w czacie'});toast('Plik przekazany dalej');return}catch(e){if(e.name==='AbortError')return}
+    }
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/markdown'}));
+    a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);toast(`Zapisano plik ${name}`);
+  },
+  async chatCopy(){try{await navigator.clipboard.writeText(CHAT_PROJECT);toast('Skopiowano — wklej w instrukcjach projektu na claude.ai')}catch(e){sheet({title:'Instrukcja projektu',desc:'Skopiuj ten tekst do instrukcji projektu na claude.ai.',fields:[{k:'t',label:'Instrukcja',type:'area',value:CHAT_PROJECT}],submit:'Gotowe',onSubmit(){}})}},
   async exportMonth(){
     const name=`finanse-${U.ym}-tabela.csv`,text=monthCSV(U.ym);let file=null;try{file=new File([text],name,{type:'text/csv'})}catch(e){}
     if(file&&matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]})){
@@ -2993,6 +3003,70 @@ function composer(l,st){
   if(n&&!st)f.amount.focus();
 }
 
+/* ---------- plik dla Claude w czacie: czytelny stan + format pliku zmian ---------- */
+const CHAT_SPEC=`## Format pliku zmian (to oddajesz użytkowniczce)
+
+Gdy ustalicie zmiany, przygotuj jeden plik \`zmiany-RRRR-MM-DD.json\`. Użytkowniczka przekaże go Claude Code razem z wyciągami; Claude Code sprawdzi go i wgra do aplikacji. Sam niczego nie wgrywasz.
+
+\`\`\`json
+{"note":"krótki opis po polsku, co się zmienia",
+ "ops":[
+  {"op":"set","path":"ledger[ID_OPERACJI]","value":{"cat":"ID_KATEGORII","inB":true,"note":"notatka"}},
+  {"op":"set","path":"items[ID_POZYCJI]","value":{"amount":250}},
+  {"op":"set","path":"months.RRRR-MM.paid.ID_POZYCJI","value":true},
+  {"op":"set","path":"months.RRRR-MM.fixed.ID_POZYCJI","value":123.45},
+  {"op":"upsert","path":"ledger","value":{"id":"c-20261205-01","date":"2026-12-05","bank":"NAZWA KONTA","amount":-120.5,"title":"sprzedawca","type":"zakup","cat":"ID_KATEGORII","inB":true,"note":""}},
+  {"op":"upsert","path":"items","value":{"id":"c-poz-01","cat":"ID_KATEGORII","name":"nazwa","amount":100,"type":"fix","day":10,"note":""}},
+  {"op":"remove","path":"ledger[ID_OPERACJI].plan"}
+ ]}
+\`\`\`
+
+Zasady:
+- \`set\` z obiektem dopisuje lub zmienia tylko podane pola wskazanego elementu; \`upsert\` dodaje nowy element (wymaga \`id\`); \`remove\` usuwa element albo jedno pole.
+- Używaj wyłącznie identyfikatorów z tego pliku. Nowym elementom nadaj id zaczynające się od \`c-\`.
+- Operacja (\`ledger\`): \`amount\` ujemne = obciążenie, dodatnie = wpływ. \`type\`: zakup, przelew, gotowka, oplata, zwrot (te mogą wejść do budżetu), wlasny, wewn (ruch między własnymi kontami), dlug (spłata), inwest, wplyw, wplywwl.
+- \`inB:true\` = licz w budżecie (tylko z kategorią w \`cat\`). \`fx\` = id kosztu stałego, który ta operacja opłaca (oznacza go jako zapłacony w tym okresie). \`once:true\` = jednorazowy, poza limitem kategorii. \`imp:true\` = impuls. \`plan\` = id planu wydatku. \`q:true\` = do weryfikacji.
+- Koszt stały bez operacji na wyciągu oznaczasz przez \`months.OKRES.paid.ID\` (true) albo \`months.OKRES.fixed.ID\` (faktyczna kwota). OKRES to klucz okresu z nagłówka (np. 2026-11 = 10.11–9.12).
+- Pozycja budżetu (\`items\`): \`type\` fix = koszt stały, var = limit zmienny, res = rezerwa. Zmianę ceny od przyszłego okresu zapisz jako \`nextAmount\` i \`nextFrom\` (klucz okresu).
+- Nie zmieniaj sald długów, zdarzeń spłat, sald poduszki ani pól \`dev\`, \`exp\`, \`k\`, \`lid\`. Jeśli coś takiego trzeba poprawić, opisz to słowami w \`note\` — zrobi to Claude Code na podstawie wyciągów.
+- Do rachunku okresu liczy się tylko to, co oznaczone jako zapłacone. Źródłem prawdy o wydatkach są wyciągi; nie dopisuj wydatków „z pamięci”, jeśli pojawią się na wyciągu.`;
+const CHAT_PROJECT=`Pomagasz mi prowadzić domowe finanse. W wiedzy projektu jest plik „finanse-dla-claude-RRRR-MM-DD.md” wygenerowany z mojej aplikacji — obowiązuje zawsze najnowszy. Odpowiadaj po polsku, kwoty podawaj w PLN, opieraj się wyłącznie na danych z pliku i na tym, co napiszę; jeśli czegoś w pliku nie ma, powiedz to wprost zamiast zgadywać. Okres rozliczeniowy i zasady liczenia są opisane na początku pliku. Gdy ustalimy zmiany w danych (kategorie, kwoty, pozycje budżetu, oznaczenia „zapłacone”), przygotuj plik zmian dokładnie według sekcji „Format pliku zmian” z tego pliku — przekażę go Claude Code, który sprawdzi go z wyciągami i wgra do aplikacji.`;
+function chatDoc(){
+  const now=ymNow(),prev=ymAdd(now,-1),n2=x=>(Math.round((+x||0)*100)/100).toFixed(2),c=x=>String(x??'').replace(/\|/g,'/').replace(/\s+/g,' ').trim();
+  const tbl=(head,rows)=>rows.length?`| ${head.join(' | ')} |\n|${head.map(()=>'---').join('|')}|\n${rows.map(r=>`| ${r.map(c).join(' | ')} |`).join('\n')}\n`:'(brak)\n';
+  const b=budget(now),pc=periodCalc(b,now),d=new Date(),L=[];
+  L.push(`# Finanse domowe — stan na ${today()} ${pad(d.getHours())}:${pad(d.getMinutes())}`,'',
+    `Okres rozliczeniowy trwa od ${PD()}. dnia miesiąca do dnia poprzedzającego ${PD()}. następnego. Bieżący okres: **${perLabel(now)}** (klucz \`${now}\`), poprzedni: ${perLabel(prev)} (klucz \`${prev}\`).`,
+    'Kwoty w PLN. Identyfikatory w kolumnach „id” służą do wskazywania pozycji w pliku zmian (opis na końcu).',
+    'Zasada: do rachunku okresu wchodzi tylko to, co oznaczone jako zapłacone; budżet zmienny jest liczony w całości (limit albo faktyczne wydatki, jeśli wyższe).','',
+    '## Wynik bieżącego okresu','',
+    tbl(['pozycja','kwota'],[['Wpływy',n2(pc.inc.total)],['Raty zapłacone',n2(-pc.ratyPaid)],['Koszty stałe zapłacone',n2(-pc.fixPaid)],['Rezerwy',n2(-b.res)],['Słoik wpłacony',n2(-pc.jarPaid)],['Budżet zmienny (cały)',n2(-pc.varMax)],['Jednorazowe',n2(-b.once)],['ZOSTAJE',n2(pc.free)],['Zaplanowane, niezapłacone',n2(pc.pending)],['Po ich zapłaceniu',n2(pc.after)]]),
+    '## Wpływy w okresie','',tbl(['id','nazwa','kwota','dzień'],[...pc.inc.rows.map(r=>[r.id,r.name,n2(r.amount),r.day||'']),...M(now).extras.map(e=>[e.id,`nadwyżka: ${[e.src,e.note].filter(Boolean).join(' · ')}`,n2(e.amount),e.date])]),
+    '## Długi i raty','',tbl(['id','nazwa','saldo','rata','dzień','oprocentowanie %','rata w tym okresie'],S.debts.map(x=>{const p=pc.ps.find(p=>p.key==='d:'+x.id);return[x.id,x.name,n2(x.balance),n2(x.payment),x.day||'',x.rate??'',p?(p.paid?`zapłacona ${n2(p.amount)}`:'niezapłacona'):'—']})),
+    '## Budżet — kategorie','',tbl(['id','kategoria','założone','wydano (zapłacone + zmienne)','limit zmienny','wydatki zmienne'],b.cats.map(k=>[k.id,k.name,n2(k.limit),n2(k.done+k.res),n2(k.varLimit),n2(k.manual)])),
+    '## Budżet — pozycje','',tbl(['id','kategoria','nazwa','rodzaj','plan','w tym okresie','dzień','notatka'],b.cats.flatMap(k=>k.rows.map(({it,plan,act,paid})=>[it.id,k.name,it.name,it.type==='fix'?'stały':it.type==='res'?'rezerwa':'limit zmienny',n2(plan),it.type==='fix'?(paid?`zapłacono ${n2(act)}`:'nie zapłacono'):'',it.day||'',[it.note,it.nextAmount!=null&&it.nextFrom?`od ${it.nextFrom}: ${n2(it.nextAmount)}`:''].filter(Boolean).join('; ')]))),
+    '## Cele i oszczędności','',`- Poduszka: gotówka ${n2(S.goals.cushion.cash)}, konto ${n2(S.goals.cushion.account)}; koszt miesiąca życia ${n2(S.settings.monthCost)}`,`- Słoik „${S.goals.jar.name}”: zebrano ${n2(S.goals.jar.balance)} z ${n2(S.goals.jar.target)}, wpłata miesięczna ${n2(S.goals.jar.monthly)}`,`- Faza planu: ${S.settings.phase}`,'',
+    '## Inwestycje','',tbl(['id','pozycja','wartość','wycena z dnia'],S.inv.pos.map(p=>{const s=invStat(p);return[p.id,p.name,s.value!=null?n2(s.value):'brak wyceny',s.last?s.last.date:'']})),`Do rozdzielenia (pula): ${n2(invPool().left)}; razem portfel: ${n2(invTotal())}`,'',
+    '## Konta','',tbl(['nazwa','rodzaj','podpięty dług'],S.accounts.map(a=>[a.name,a.kind,a.debt||''])),
+    '## Plany wydatków','',tbl(['id','nazwa','od','do','suma'],S.plans.map(p=>[p.id,p.name,p.from||'',p.to||'',n2(planSum(p.id))])));
+  const ops=ym=>tbl(['id','data','konto','kwota','tytuł','rodzaj','kategoria','w budżecie','znaczniki','notatka'],S.ledger.filter(l=>perOf(l.date)===ym).sort((a,z)=>a.date.localeCompare(z.date)||(a.id<z.id?-1:1)).map(l=>[l.id,l.date,l.bank,n2(l.amount),l.title,l.type,l.cat||'',l.inB?'tak':'nie',[l.fx?'fx:'+l.fx:'',l.plan?'plan:'+l.plan:'',l.debt?'dług:'+l.debt:'',l.once?'jednorazowe':'',l.imp?'impuls':'',l.ins?(l.ins.done?'ubezp:rozliczone':'ubezp:czeka'):'',l.q?'DO WERYFIKACJI':''].filter(Boolean).join(' '),l.note||'']));
+  const q=S.ledger.filter(l=>l.q).sort((a,z)=>a.date.localeCompare(z.date));
+  L.push('## Operacje do weryfikacji','',tbl(['id','data','konto','kwota','tytuł','notatka'],q.map(l=>[l.id,l.date,l.bank,n2(l.amount),l.title,l.note||''])),
+    `## Operacje — bieżący okres (${perLabel(now)})`,'',ops(now),`## Operacje — poprzedni okres (${perLabel(prev)})`,'',ops(prev));
+  const man=S.expenses.filter(e=>!e.lid&&!e.off&&perOf(e.date)>=prev);
+  if(man.length)L.push('## Wydatki wpisane ręcznie (bez operacji na wyciągu)','',tbl(['id','data','kwota','kategoria','opis'],man.map(e=>[e.id,e.date,n2(e.amount),e.cat||'',e.note||''])));
+  const per=[...new Set(S.expenses.map(e=>perOf(e.date)))].filter(k=>k<prev).sort().reverse().slice(0,10);
+  L.push('## Wcześniejsze okresy — wydatki w budżecie wg kategorii','',tbl(['okres',...S.categories.map(k=>k.name),'razem'],per.map(k=>{const v=S.categories.map(x=>sum(S.expenses.filter(e=>perOf(e.date)===k&&e.cat===x.id),e=>e.amount));return[k,...v.map(n2),n2(sum(v))]})),
+    '## Słownik kategorii (id → nazwa)','',S.categories.map(k=>`- \`${k.id}\` → ${k.name}`).join('\n'),'',CHAT_SPEC,'');
+  return L.join('\n');
+}
+function chatCard(){
+  return`<section class="card"><div class="h"><span>Praca z Claude w czacie</span></div>
+    <p class="sub" style="margin-top:0">Plik z aktualnym stanem finansów, czytelny dla Claude w projekcie na claude.ai: wynik okresu, budżet, długi, cele, inwestycje i operacje z dwóch ostatnich okresów. Na końcu jest instrukcja, w jakim formacie Claude ma oddać zmiany.</p>
+    <ol class="steps"><li>Pobierz plik i dodaj go do projektu w czacie (zastąp poprzedni).</li><li>Pracuj z Claude na bieżąco. Gdy coś ustalicie, poproś o „plik zmian”.</li><li>Plik zmian i wyciągi daj Claude Code — sprawdzi je i wgra do aplikacji.</li></ol>
+    <div class="btns"><button class="btn primary sm" data-act="chatExport">Pobierz plik dla czatu</button><button class="btn sm ghost" data-act="chatCopy">Kopiuj instrukcję projektu</button></div>
+    <div class="note">Plik zawiera Twoje prawdziwe kwoty i tytuły operacji. Dodawaj go tylko do własnego projektu.</div></section>`;
+}
 /* ---------- inwestycje: portfel, pula do rozdzielenia, comiesięczne wyceny ---------- */
 /* S.inv.pos = pozycje; snaps = wyceny „na dany dzień”; moves = rozdzielenia z puli (ujemne = wypłata do puli).
    Pula = przelewy typu „inwest” z Historii od S.inv.from minus rozdzielenia — Historia jest jedynym źródłem wpłat. */

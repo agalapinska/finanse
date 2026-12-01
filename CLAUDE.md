@@ -110,6 +110,12 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 
 Decyzja użytkowniczki (2026-12-01): w Potrzebach nie wpisuje się zakupów ani cen, żeby nie dublować Historii. `n.buys[]` to **otwarcia opakowań** (`{id,date,qty?,end}`): „Otworzyłam” (`needBuy`) zaczyna opakowanie i zamyka poprzednie, „Skończył się” (`needEnd`) ustawia `end`. `needStat` liczy średni czas zużycia (`avgDays`) i przewidywany koniec. Cena opakowania jest opcjonalna — `n.price` ustawia operacja z Historii oznaczona „To zakup z Potrzeb”. Daty przesuwaj przez `addDays(d,n)`; `new Date(dayNum(d)*864e5)` daje dzień później.
 
+## Plik dla Claude w czacie i „plik zmian”
+
+Ustawienia → „Praca z Claude w czacie” → „Pobierz plik dla czatu” zapisuje `finanse-dla-claude-RRRR-MM-DD.md` (`chatDoc()`): wynik okresu z `periodCalc`, wpływy, długi, budżet z pozycjami, cele, inwestycje, konta, plany, operacje z bieżącego i poprzedniego okresu (z `id`) oraz sekcję „Format pliku zmian” (`CHAT_SPEC`). Użytkowniczka trzyma ten plik w projekcie na claude.ai i pracuje tam na bieżąco.
+
+Rytm: Claude w czacie oddaje jej `zmiany-RRRR-MM-DD.json` (`{note, ops}` w formacie paczki). Ona przynosi ten plik **i wyciągi** tutaj. Zanim wyślesz go przez `tools/sync.mjs push`: sprawdź każdą operację z wyciągami i z aktualnym stanem (poproś o świeży eksport, jeśli go nie masz), odrzuć zmiany sald długów i pól technicznych (`dev`, `exp`, `k`, `lid`), a rzeczy opisane słowami w `note` zrób sam. Gdy zmieniasz model danych albo operacje paczek, zaktualizuj `CHAT_SPEC` — to jedyna instrukcja, jaką widzi Claude w czacie.
+
 ## Wygląd (warstwa v3)
 
 - Bazą jest ciemny motyw (`settings.theme:'dark'`, jednorazowe przełączenie przez `themeV`); jasny nadal działa i każdą zmianę stylu trzeba sprawdzić w obu.
