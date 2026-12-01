@@ -78,6 +78,10 @@ r=await page.evaluate(()=>{
   const lab=perLabel('2026-11')==='10 lis – 9 gru';S.settings.periodDay=1;U.ym=ymNow();render();
   return a&&b&&c&&lab&&perOf('2026-12-05')==='2026-12'});
 ok(r,'okres rozliczeniowy od 10.: daty trafiają do właściwego okresu, płatności po kolei');
+await page.evaluate(()=>{S.expenses.push({id:'big1',ts:1,date:today(),amount:431111111,cat:S.categories[0].id,note:'pomyłka',rev:true,b:'n'},{id:'str1',ts:2,date:today(),amount:'12,5',cat:S.categories[0].id,note:'tekst',rev:true,b:'n'});save()});await page.reload();
+s=await S();ok(!s.expenses.some(e=>e.id==='big1')&&s.quarantine.some(e=>e.id==='big1')&&s.expenses.find(e=>e.id==='str1').amount===12.5,'kwota-pomyłka odłożona na bok, kwota tekstowa zamieniona na liczbę');
+r=await page.evaluate(()=>{U.tab='start';render();const shown=!!document.querySelector('[data-act=quarDel]');ACT.quarDel({id:'big1'});return shown&&!S.quarantine.length&&insights().every(x=>!/431/.test(x.title))});
+ok(r,'odłożony wpis widać na Starcie i da się go usunąć');
 await page.evaluate(()=>{localStorage.clear();location.hash='start'});await page.reload();
 ok(/pierwsze kroki/i.test(await page.innerText('#view')),'pusta aplikacja startuje');
 ok(!errs.length,'konsola bez błędów'+(errs.length?': '+errs.join(' | '):''));

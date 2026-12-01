@@ -11,7 +11,7 @@
 
 Cała aplikacja to `index.html` (CSS i JS w środku), bez builda i bez zależności.
 
-- Stan: obiekt `S` — `settings`, `debts`, `categories`, `items` (pozycje budżetu: `fix` / `var` / `res`), `expenses`, `months[RRRR-MM]` (`extras`, `fixed`, `paid`, `inc`), `debtEvents`, `goalEvents`, `reservePays`, `goals`, `card`, `cardPays`, `sync`, `rules`, `learn`, `dismissed`, `ledger`, `banks`, `plans`, `notes`, `checked`.
+- Stan: obiekt `S` — `settings`, `debts`, `categories`, `items` (pozycje budżetu: `fix` / `var` / `res`), `expenses`, `months[RRRR-MM]` (`extras`, `fixed`, `paid`, `inc`), `debtEvents`, `goalEvents`, `reservePays`, `goals`, `card`, `cardPays`, `sync`, `rules`, `learn`, `dismissed`, `ledger`, `banks`, `plans`, `notes`, `checked`, `quarantine`.
 - Widoki to funkcje zwracające HTML (`vStart`, `vBudzet`, …); akcje w `ACT` / `CHG` przez `data-act` / `data-change`; formularze przez `sheet()`.
 - Teksty po polsku, krótkie, w 2. osobie. Kwoty zawsze przez `zl()` / `fmt()`.
 
@@ -46,6 +46,12 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 ## Okres rozliczeniowy
 
 `settings.periodDay` (1–28) to dzień, w którym zaczyna się okres budżetowy. Klucz `RRRR-MM` w całej aplikacji (`months`, `ym` w zdarzeniach, `U.ym`, `ymNow()`) oznacza okres nazwany od miesiąca, w którym się zaczyna — przy `periodDay=10` „2026-11” to 10.11–9.12. Datę do okresu przypisuje `perOf(data)`; granice dają `perStart`/`perEnd`, datę płatności z dnia miesiąca `perDate(okres, dzień)`. Nie używaj `data.slice(0,7)` do budżetu. Kalendarzowo liczą się tylko nagłówki miesięcy w Historii i cykle karty kredytowej.
+
+## Weryfikacja i comiesięczna kontrola
+
+- Wszystko, co niepewne, ma jedno oznaczenie „do weryfikacji” (bursztynowe): wiersz historii z `q:true`, dług/pozycja z `confirm`, wpisy w `S.quarantine`. Zbiera je `verifyCard()` na Starcie. Gdy wysyłasz paczką coś, czego nie jesteś pewna, ustaw `q:true` i napisz w `note`, co trzeba sprawdzić.
+- Pojedynczy wydatek o kwocie od `BIG` (20 000 zł) `migrate()` zdejmuje z budżetu do `S.quarantine` (wiersz historii dostaje `inB:false`, `q:true`); użytkowniczka przywraca go (`okBig`) albo usuwa. `migrate()` zamienia też kwoty tekstowe na liczby.
+- Rytm ustalony 1.12.2026: raz w miesiącu użytkowniczka wysyła wyciągi (Revolut jako plik, PKO i Millennium jako zrzuty) „do kontroli”. Uzgodnij je z historią: nowe operacje wyślij paczką jako wiersze `ledger`, przelewy między własnymi kontami sparuj, rozbieżności oznacz `q:true`. Wyciągi to jawne dane — nie trafiają do repozytorium.
 
 ## Karta kredytowa
 

@@ -399,7 +399,9 @@ dialog footer .primary{flex:1}
 .hsum{font-size:13px;color:var(--text-2);margin:0 2px 10px}
 .hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid var(--line);min-height:60px}
 .hrow:first-child{border-top:0}
-.hrow.q{box-shadow:inset 3px 0 0 var(--warn-fill);padding-left:10px}
+.hrow.q{box-shadow:inset 4px 0 0 var(--warn-fill);padding-left:12px;padding-right:8px;background:var(--warn-soft);border-radius:10px;border-top-color:transparent;margin:2px 0}
+.hrow.q .ha small{color:var(--warn);font-weight:700}
+.verify{box-shadow:0 0 0 2px var(--warn-fill),var(--shadow)}
 .hmain{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 0;width:100%}
 .hd{flex:none;width:34px;text-align:center;font-weight:700;font-size:15px;line-height:1.05}
 .hd small{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
@@ -497,7 +499,8 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const pad=n=>String(n).padStart(2,'0');
 const r2=n=>Math.round(n*100)/100;
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
-const sum=(a,f)=>a.reduce((s,x)=>s+(f?f(x):x),0);
+const sum=(a,f)=>a.reduce((s,x)=>s+(+(f?f(x):x)||0),0);
+const BIG=20000; /* pojedynczy wydatek od tej kwoty traktujemy jako pomyłkę, dopóki użytkownik go nie potwierdzi */
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const today=()=>iso(new Date());
 const calNow=()=>today().slice(0,7);
@@ -574,7 +577,7 @@ function defaults(){
       {id:'r6',m:'Apple|Netflix|Spotify|YouTube|HBO|Disney|^Play|Orange|T-Mobile|Vectra|UPC|Opłata za plan',cat:'subs',b:'w'},
       {id:'r7',m:'IKEA|Leroy|Castorama|Jysk|Energa|PGE|Tauron|Enea|PGNiG',cat:'mieszkanie',b:'n'},
       {id:'r8',m:'Allegro|Vinted|AliExpress|Zalando|Temu|Shein|InPost|Empik',cat:'inne',b:'w'},
-    ],learn:{},dismissed:{},ledger:[],banks:['Revolut'],plans:[],notes:{},checked:{},
+    ],learn:{},dismissed:{},quarantine:[],ledger:[],banks:['Revolut'],plans:[],notes:{},checked:{},
     items:[],expenses:[],months:{},debtEvents:[],goalEvents:[],reservePays:[],history:{},
     goals:{cushion:{cash:0,account:0},jar:{name:'Cel dodatkowy',target:0,balance:0,monthly:0,day:null},assets:[]},
     card:{on:false,name:'',target:0,benefit:0,benefitName:'',period:'month',close:null,due:null,limit:null,debt:'',since:'',quick:true},cardPays:[],
@@ -617,6 +620,15 @@ function migrate(s){
   s.items=s.items.filter(i=>i&&i.id&&typeof i.name==='string'&&typeof i.amount==='number');
   s.plans=s.plans.filter(x=>x&&x.id&&typeof x.name==='string');
   for(const c of s.categories)if(c&&!c.b)c.b=/życi|jedzen|mieszk|dom|auto|transport|zdrow|prac|magazyn|dziec|rachun/i.test(c.name||'')?'n':'w';
+  /* Kwoty zawsze jako liczby; wpis z kwotą nie do pomyślenia w budżecie domowym nie jest liczony, tylko odkładany na bok. */
+  for(const e of s.expenses)if(typeof e.amount!=='number'||!isFinite(e.amount))e.amount=+String(e.amount).replace(',','.')||0;
+  for(const l of s.ledger)if(!isFinite(l.amount))l.amount=0;
+  if(!Array.isArray(s.quarantine))s.quarantine=[];
+  const big=s.expenses.filter(e=>Math.abs(e.amount)>=BIG&&!e.okBig);
+  if(big.length){
+    for(const e of big){const l=e.lid&&s.ledger.find(z=>z.id===e.lid);if(l){l.inB=false;l.q=true;delete l.exp}s.quarantine.push(Object.assign({},e,{qAt:Date.now()}))}
+    s.expenses=s.expenses.filter(e=>!big.includes(e));
+  }
   try{ledSyncAll(s)}catch(e){}
   if(!Array.isArray(s.settings.split)||s.settings.split.length!==3)s.settings.split=[50,30,20];
   s.v=2;if(s.updatedAt===undefined)s.updatedAt=null;
@@ -1052,11 +1064,11 @@ function headerHTML(){
   </div>
   <div class="hr">${monthly&&U.ym!==ymNow()?`<button class="btn sm" data-act="monthNow">Dziś</button>`:''}
     <button class="ib thm" data-act="theme" aria-label="${dark?'Włącz jasny motyw':'Włącz ciemny motyw'}">${ico(dark?'sun':'moon')}</button>
-    <button class="ib" data-act="tab" data-tab="ustawienia" aria-label="Ustawienia${pending().length?` — ${pending().length} do potwierdzenia`:''}" ${U.tab==='ustawienia'?'style="color:var(--accent)"':''}>${ico('set')}${pending().length?'<i class="dot"></i>':''}</button></div>`;
+    <button class="ib" data-act="tab" data-tab="ustawienia" aria-label="Ustawienia${pending().length?` — ${pending().length} do weryfikacji`:''}" ${U.tab==='ustawienia'?'style="color:var(--accent)"':''}>${ico('set')}${pending().length?'<i class="dot"></i>':''}</button></div>`;
 }
 function navHTML(){
   const n=revQueue().length;
-  return TABS.map(([id,l,ic])=>`<button data-act="tab" data-tab="${id}" ${U.tab===id?'aria-current="page"':''}>${ico(ic)}<span>${l}</span>${id==='transakcje'&&n?`<i class="dot" title="${n} do przeglądu"></i>`:''}</button>`).join('');
+  return TABS.map(([id,l,ic])=>`<button data-act="tab" data-tab="${id}" ${U.tab===id?'aria-current="page"':''}>${ico(ic)}<span>${l}</span>${id==='historia'&&(S.ledger.some(l=>l.q)||S.quarantine.length)?'<i class="dot" title="Do weryfikacji"></i>':''}${id==='transakcje'&&n?`<i class="dot" title="${n} do przeglądu"></i>`:''}</button>`).join('');
 }
 
 /* ---------- widok: roadmapa ---------- */
@@ -1229,11 +1241,21 @@ function setupCard(){
     ${steps.map(([ok,t,sub,act,tab])=>`<button class="srow" data-act="${act}" data-tab="${tab}"><span class="ck ${ok?'on':''}"></span><span class="rt"><b>${t}</b><small>${sub}</small></span><span class="chev">${ico('r',18)}</span></button>`).join('')}</section>`;
 }
 function revBanner(){const n=revQueue().length;return n?`<div class="banner"><div><b>${n} ${plural(n,'transakcja czeka','transakcje czekają','transakcji czeka')} na przegląd tygodnia</b>Potrzeba, zachcianka czy oszczędność — minuta przesuwania.</div><button class="btn primary sm" data-act="review">Przejrzyj</button></div>`:''}
+function verifyCard(){
+  const q=S.ledger.filter(l=>l.q).length,pd=pending().length,qu=S.quarantine.length,todo=S.ledger.filter(l=>LBUD.includes(l.type)&&!l.inB&&!l.q&&cat(l.cat)).length,n=q+pd+qu+todo;
+  if(!n)return'';
+  const row=(act,attr,t,sub,c)=>c?`<button class="srow" data-act="${act}" ${attr}><span class="rt"><b>${t}</b><small>${sub}</small></span><span class="badge warn">${c}</span><span class="chev">${ico('r',18)}</span></button>`:'';
+  return`<section class="card verify"><div class="h"><span>Do weryfikacji</span><span class="badge warn">${n}</span></div>
+    ${row('verGo','data-f="q"','Operacje w Historii','niejasne przelewy i pobrania — oznaczone na bursztynowo',q)}
+    ${row('verGo','data-f="exp"','Wydatki z wyciągów do zaksięgowania','mają kategorię, ale nie liczą się jeszcze w budżecie',todo)}
+    ${row('tab','data-tab="ustawienia"','Kwoty i terminy','salda, raty i daty, których nie mam potwierdzonych',pd)}
+    ${qu?`<div class="srow"><span class="rt"><b>Wpisy odłożone na bok</b><small>kwoty, które wyglądają na pomyłkę — lista w karcie obok</small></span><span class="badge warn">${qu}</span></div>`:''}</section>`;
+}
 function vStart(){
   const ym=U.ym,b=budget(ym);
   return`<div class="col" style="margin-bottom:12px">${roadStrip()}${phaseBanner()}</div>
-  <div class="cols"><div class="col">${setupCard()}${heroCard(b,ym)}<div class="duo">${targetCard()}${nextPayCard()}</div>${surplusBanner(ym)}${revBanner()}${quickCard(b,ym)}</div>
-  <div class="col">${cardCard(ym)}${recentCard(ym)}${S.expenses.length?insCard(2):''}${paymentsCard(ym)}</div></div>`;
+  <div class="cols"><div class="col">${setupCard()}${heroCard(b,ym)}${verifyCard()}<div class="duo">${targetCard()}${nextPayCard()}</div>${surplusBanner(ym)}${revBanner()}${quickCard(b,ym)}</div>
+  <div class="col">${quarCard()}${cardCard(ym)}${recentCard(ym)}${S.expenses.length?insCard(2):''}${paymentsCard(ym)}</div></div>`;
 }
 
 /* ---------- widok: Budżet ---------- */
@@ -1268,7 +1290,7 @@ function budgetCard(b,ym){
       <div class="items">${c.rows.map(({it,plan,act})=>{
         const tp=it.type==='fix'?'stały':it.type==='res'?'rezerwa':'limit';
         const chg=it.nextAmount!=null&&validYM(it.nextFrom)&&ym<it.nextFrom?` → ${zl(it.nextAmount)} od ${ymGen(it.nextFrom)}`:'';
-        return`<div class="it"><button class="rt" data-act="${it.type==='fix'?'fixedEdit':'itemEdit'}" data-id="${it.id}"><span>${esc(it.name)} ${it.confirm?'<span class="badge warn">do potwierdzenia</span>':''}</span><small>${tp}${it.card?' · kartą':''}${it.day?` · ${it.day}. dnia`:''}${chg}${it.note?' · '+esc(it.note):''}</small></button>
+        return`<div class="it"><button class="rt" data-act="${it.type==='fix'?'fixedEdit':'itemEdit'}" data-id="${it.id}"><span>${esc(it.name)} ${it.confirm?'<span class="badge warn">do weryfikacji</span>':''}</span><small>${tp}${it.card?' · kartą':''}${it.day?` · ${it.day}. dnia`:''}${chg}${it.note?' · '+esc(it.note):''}</small></button>
           <span class="am num">${it.type==='fix'&&act!==plan?`${zl(act)}<small style="display:block">plan ${zl(plan)}</small>`:ed(`items[${it.id}].amount`,it.name,zl(plan))}</span>
           <button class="ib" data-act="itemEdit" data-id="${it.id}" aria-label="Edytuj pozycję ${esc(it.name)}">${ico('edit',18)}</button></div>`}).join('')}
         <div class="btns" style="margin-top:8px"><button class="btn sm ghost" data-act="itemAdd" data-cat="${c.id}">+ Pozycja</button></div></div></details>`}).join('')}
@@ -1345,7 +1367,7 @@ function debtCard(d,i,tg){
   const badge=isT?'<span class="badge acc">Aktualny cel</span>':MODE[d.mode]?`<span class="badge">${MODE[d.mode]}</span>`:d.phase?`<span class="badge soft">Faza ${d.phase}</span>`:'';
   const left0=d.rate===0&&d.payment>0&&d.balance>0?` · zostało ${Math.ceil(d.balance/d.payment)} rat`:'';
   return`<section class="card debt ${isT?'target':''}">
-    <div class="top"><span class="ord">${i+1}</span><div class="nm"><b>${esc(d.name)}</b><small>${fmt(d.rate)}%${d.confirm?.includes('rate')?' <span class="badge warn">do potwierdzenia</span>':''}${validYM(d.end)?` · do ${d.end.slice(5)}.${d.end.slice(0,4)}`:''}${d.payment>0?` · rata ${zl(d.payment)}${d.day?` ${d.day}. dnia`:''}`:' · bez rat'}</small></div>${badge}</div>
+    <div class="top"><span class="ord">${i+1}</span><div class="nm"><b>${esc(d.name)}</b><small>${fmt(d.rate)}%${d.confirm?.includes('rate')?' <span class="badge warn">do weryfikacji</span>':''}${validYM(d.end)?` · do ${d.end.slice(5)}.${d.end.slice(0,4)}`:''}${d.payment>0?` · rata ${zl(d.payment)}${d.day?` ${d.day}. dnia`:''}`:' · bez rat'}</small></div>${badge}</div>
     <div class="bal"><span class="mid num">${ed(`debts[${d.id}].balance`,`${d.name} — saldo`,zl(d.balance))}</span>${int>0?`<small>odsetki ok. ${zl(int,0)}/msc</small>`:''}</div>
     <div class="bar"><i style="width:${p*100}%"></i></div>
     <div class="meta">Spłacono ${fmt(p*100,0)}% · ${zl(d.original-d.balance,0)} z ${zl(d.original,0)}${left0}</div>
@@ -1464,7 +1486,7 @@ function vUstawienia(){
       <div class="btns"><button class="btn primary sm" data-act="export">Zapisz do pliku</button><button class="btn sm" data-act="import">Wczytaj z pliku</button><button class="btn sm ghost" data-act="copyJson">Kopiuj dane</button><button class="btn sm ghost" data-act="pasteJson">Wklej dane</button></div>
       <div class="btns"><button class="btn sm del" data-act="reset">Wyczyść wszystkie dane</button></div></section>
     ${cloudCard()}${syncCard()}
-    ${pd.length?`<section class="card"><div class="h"><span>Do potwierdzenia</span><span class="badge warn">${pd.length}</span></div>
+    ${pd.length?`<section class="card"><div class="h"><span>Do weryfikacji</span><span class="badge warn">${pd.length}</span></div>
       ${pd.map(p=>`<button class="srow" data-act="${p.act}" ${p.id?`data-id="${p.id}"`:''}><span class="rt"><b>${esc(p.t)}</b></span><span class="chev">${ico('r',18)}</span></button>`).join('')}</section>`:''}
     <section class="card"><div class="h">Wygląd</div>
       <div class="seg" style="display:grid">${[['auto','Auto'],['light','Jasny'],['dark','Ciemny']].map(([k,l])=>`<button data-act="themeSet" data-t="${k}" aria-pressed="${st.theme===k}">${l}</button>`).join('')}</div></section>
@@ -1490,7 +1512,7 @@ function vUstawienia(){
     <section class="card"><div class="h"><span>Budżet — kategorie i limity</span><button class="link" data-act="catAdd">+ kategoria</button></div>
       ${S.categories.map(ct=>{const its=S.items.filter(i=>i.cat===ct.id);
         return`<div class="sh"><span>${esc(ct.name)} · ${zl(sum(its,i=>i.amount))}</span><span><button class="link" data-act="catEdit" data-id="${ct.id}">nazwa</button> &nbsp; <button class="link" data-act="itemAdd" data-cat="${ct.id}">+ pozycja</button></span></div>
-        ${its.map(it=>srow('itemEdit',esc(it.name)+(it.confirm?' <span class="badge warn">do potwierdzenia</span>':''),`${it.type==='fix'?'stały':it.type==='res'?`rezerwa · rachunek ${zl(it.bill||0)} co ${it.period||12} msc`:'limit zmienny'}${it.card?' · kartą':''}${it.day?` · ${it.day}. dnia`:''}`,zl(it.amount),it.id)).join('')}`}).join('')}</section>
+        ${its.map(it=>srow('itemEdit',esc(it.name)+(it.confirm?' <span class="badge warn">do weryfikacji</span>':''),`${it.type==='fix'?'stały':it.type==='res'?`rezerwa · rachunek ${zl(it.bill||0)} co ${it.period||12} msc`:'limit zmienny'}${it.card?' · kartą':''}${it.day?` · ${it.day}. dnia`:''}`,zl(it.amount),it.id)).join('')}`}).join('')}</section>
   </div></div>`;
 }
 
@@ -1568,7 +1590,7 @@ function drawCharts(){
 /* ---------- arkusz (formularz) ---------- */
 function fieldHTML(f){
   const id='f_'+f.k,v=f.value??'';
-  const lab=`<label for="${id}">${f.label}${f.badge?' <span class="badge warn">do potwierdzenia</span>':''}</label>`;
+  const lab=`<label for="${id}">${f.label}${f.badge?' <span class="badge warn">do weryfikacji</span>':''}</label>`;
   const wrap=inner=>`<div class="fld ${f.half?'half':''}" data-k="${f.k}" ${f.showIf?`data-showif="${f.showIf}"`:''}>${f.type==='check'?'':lab}${inner}${f.hint?`<small>${f.hint}</small>`:''}</div>`;
   switch(f.type){
     case'amount':return wrap(`<div class="suf"><input id="${id}" name="${f.k}" inputmode="decimal" autocomplete="off" placeholder="${f.ph||'0'}" value="${esc(fmtIn(v))}" ${f.auto?'autofocus':''}><span>${f.suf||'zł'}</span></div>`);
@@ -1639,6 +1661,7 @@ const ACT={
   phaseNext(){S.settings.phase=Math.min(4,S.settings.phase+1);done();toast(`Faza ${S.settings.phase} — nowy cel ustawiony`)},
   quick(d){
     const amt=parseAmt($('#qAmt').value),hint=$('#qHint');
+    if(amt>=BIG){hint.textContent=`${zl(amt)} to bardzo dużo — tak dużą kwotę dodaj w Historii`;hint.classList.add('err');$('#qAmt').focus();return}
     if(!(amt>0)){hint.textContent='Najpierw wpisz kwotę';hint.classList.add('err');const a=$('.amt');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');$('#qAmt').focus();return}
     const date=$('#qDate').value||today();
     const e={id:uid(),ts:Date.now(),date,amount:amt,cat:d.cat,note:$('#qNote').value.trim(),b:catB(d.cat),rev:true};
@@ -1708,6 +1731,10 @@ const ACT={
   txSeg(d){U.tx.seg=d.s;if(U.tab!=='transakcje'){U.tab='transakcje';history.replaceState(null,'','#transakcje')}render();scrollTo(0,0)},
   txF(d){U.tx.b=d.b;render()},
   insX(d){S.dismissed[d.id]=1;done()},
+  verGo(d){U.tab='historia';U.h.seg='ops';U.h.f=d.f;U.h.q='';U.h.bank='';U.h.ym='';U.h.max=200;history.replaceState(null,'','#historia');render();scrollTo(0,0)},
+  quarDel(d){const e=S.quarantine.find(x=>x.id===d.id);S.quarantine=S.quarantine.filter(x=>x!==e);done();toast('Usunięto wpis',{label:'Cofnij',fn(){S.quarantine.push(e);done()}})},
+  quarBack(d){const e=S.quarantine.find(x=>x.id===d.id);if(!e)return;S.quarantine=S.quarantine.filter(x=>x!==e);delete e.qAt;e.okBig=true;
+    const l=e.lid&&S.ledger.find(z=>z.id===e.lid);if(l){l.inB=true;l.q=false;ledSyncAll(S);const n=S.expenses.find(z=>z.lid===l.id);if(n)n.okBig=true}else S.expenses.push(e);done()},
   insTx(d){U.tx.seg='lista';U.tx.q=cat(d.id)?.name||'';U.tx.b='';U.tx.sort='amt';U.tab='transakcje';history.replaceState(null,'','#transakcje');render();scrollTo(0,0)},
   txSort(){U.tx.sort=U.tx.sort==='amt'?'':'amt';render()},
   insVol(d){
@@ -2171,6 +2198,13 @@ function vTxLista(ym){
   <div class="note">Każda transakcja z wyciągu trafia do kategorii sama — według Twoich reguł i tego, czego nauczył przegląd. Kolor kafelka to koszyk: potrzeby, zachcianki, oszczędności; przerywana ramka czeka na przegląd.</div>
   <div class="btns"><button class="btn sm" data-act="import">Importuj wyciąg z Revoluta (CSV)</button><button class="btn sm ghost" data-act="rulesGo">Reguły</button></div>`;
 }
+function quarCard(){
+  const q=S.quarantine;if(!q.length)return'';
+  return`<section class="card" style="box-shadow:0 0 0 2px var(--warn-fill),var(--shadow)"><div class="h"><span>Odłożone na bok</span><span class="badge warn">${q.length}</span></div>
+    <p class="sub" style="margin-top:0">${q.length===1?'Ten wpis ma':'Te wpisy mają'} kwotę od ${zl(BIG)} w górę, więc nie ${q.length===1?'liczy':'liczą'} się w budżecie ani we wnioskach. Usuń pomyłkę albo przywróć, jeśli kwota jest prawdziwa.</p>
+    ${q.map(e=>`<div class="it" style="align-items:flex-start;padding:8px 0"><span class="rt"><span><strong>${zl(e.amount)}</strong> · ${esc(e.note||'bez opisu')}</span><small>${esc(cat(e.cat)?.name||'bez kategorii')} · ${dLabel(e.date)} ${e.date.slice(0,4)} · ${e.lid?'z Historii':e.src?'z importu':'wpisany w aplikacji'}${e.card?' · kartą':''}${e.plan?' · plan':''}</small></span>
+      <button class="btn sm ghost" data-act="quarBack" data-id="${e.id}">Przywróć</button><button class="btn sm del" data-act="quarDel" data-id="${e.id}">Usuń</button></div>`).join('')}</section>`;
+}
 function vTxSum(ym){
   const st=S.settings,now=ymNow(),ms=[1,2,3].map(i=>ymAdd(now,-i)).filter(m=>m>=S.createdYM),use=ms.length?ms:[now];
   const A=k=>sum(use,m=>monthStats(m)[k])/use.length,prev=ymAdd(use[use.length-1],-1),hasP=prev>=S.createdYM&&ms.length;
@@ -2258,7 +2292,7 @@ function vTransakcje(){
 }
 
 const ledBanks=()=>[...new Set([...S.banks,...S.ledger.map(l=>l.bank)].filter(Boolean))];
-const LF=[['all','Wszystko'],['exp','Wydatki'],['inc','Wpływy'],['own','Własne konta'],['debt','Długi i oszczędności'],['q','Do wyjaśnienia']];
+const LF=[['all','Wszystko'],['exp','Wydatki'],['inc','Wpływy'],['own','Własne konta'],['debt','Długi i oszczędności'],['q','Do weryfikacji']];
 const ledIn=(l,f)=>f==='all'||(f==='exp'&&(LBUD.includes(l.type)||(l.type==='dlug'&&l.amount<0)))||(f==='inc'&&l.type==='wplyw')||(f==='own'&&['wlasny','wewn','wplywwl'].includes(l.type))||(f==='debt'&&['dlug','inwest'].includes(l.type))||(f==='q'&&l.q);
 function ledList(ym){
   const q=U.h.q.trim().toLowerCase(),f=U.h.f;
@@ -2280,7 +2314,7 @@ function ledRows(ym){
       <span class="hd">${+x.date.slice(8)}<small>${MIES_S[+x.date.slice(5,7)-1]}</small></span>
       <span class="ht"><b>${esc(x.title||LT[x.type])}</b><small>${esc(x.bank||'—')} · ${LT[x.type]||'?'}${x.other?' → '+esc(x.other):''}</small>${x.note?`<small class="hn">„${esc(x.note)}”</small>`:''}</span></button>
       <span class="hc">${bud?`<select data-change="ledCat" data-id="${x.id}" aria-label="Kategoria: ${esc(x.title)}">${opts(x.inB?x.cat:'')}</select>`:''}</span>
-      <span class="ha num">${x.amount>0?'+':''}${zl(x.amount)}<small>${bud?(x.inB&&c?esc(c.name):'poza budżetem'):x.q?'do wyjaśnienia':''}</small></span></div>`}).join('')||`<div class="empty" style="padding:14px 0">${S.ledger.length?'Brak operacji dla tego widoku.':'Historia jest pusta. Zaimportuj wyciąg CSV z banku albo dodaj operację ręcznie.'}</div>`}
+      <span class="ha num">${x.amount>0?'+':''}${zl(x.amount)}<small>${x.q?'do weryfikacji':bud?(x.inB&&c?esc(c.name):'poza budżetem'):''}</small></span></div>`}).join('')||`<div class="empty" style="padding:14px 0">${S.ledger.length?'Brak operacji dla tego widoku.':'Historia jest pusta. Zaimportuj wyciąg CSV z banku albo dodaj operację ręcznie.'}</div>`}
   ${l.length>MAX?`<div class="btns" style="margin:8px 0 10px"><button class="btn sm" data-act="ledMore">Pokaż kolejne (${Math.min(200,l.length-MAX)} z ${l.length-MAX})</button></div>`:''}</section>`;
 }
 function vHistoria(){
@@ -2311,7 +2345,7 @@ function ledForm(l){
     {k:'inB',label:'Licz w budżecie',type:'check',value:n?true:!!x.inB},
     {k:'other',label:'Druga strona / konto docelowe',value:x.other,ph:'np. PKO — konto osobiste'},
     {k:'note',label:'Tytuł przelewu / notatka',type:'area',value:x.note},
-    {k:'q',label:'Do wyjaśnienia',type:'check',value:!!x.q}],
+    {k:'q',label:'Wymaga weryfikacji',type:'check',value:!!x.q}],
     onSubmit(v){
       const bank=(v.bank||v.bankNew||'').trim();if(!bank){toast('Wybierz albo wpisz bank');return false}
       if(!S.banks.includes(bank))S.banks.push(bank);S.settings.lastBank=bank;
@@ -2328,7 +2362,7 @@ const ownBank=n=>ledBanks().some(b=>b.toLowerCase()===String(n||'').trim().toLow
 const planName=id=>S.plans.find(p=>p.id===id)?.name||'';
 function composer(l,st){
   const banks=ledBanks(),n=!l;
-  const v=st||(l?{kind:l.amount>0?'wpl':['wlasny','wewn'].includes(l.type)?'prz':'wyd',amount:fmtIn(Math.abs(l.amount)),bank:l.bank||'',who:l.amount>0||['wlasny','wewn'].includes(l.type)?(l.other||''):(l.title||''),note:l.note||'',cat:l.inB===false?'':(l.cat||''),plan:l.plan||'',date:l.date}
+  const v=st||(l?{kind:l.amount>0?'wpl':['wlasny','wewn'].includes(l.type)?'prz':'wyd',amount:fmtIn(Math.abs(l.amount)),bank:l.bank||'',who:l.amount>0||['wlasny','wewn'].includes(l.type)?(l.other||''):(l.title||''),note:l.note||'',cat:l.inB===false?'':(l.cat||''),plan:l.plan||'',date:l.date,q:!!l.q}
     :{kind:'wyd',amount:'',bank:U.h.bank||S.settings.lastBank||banks[0]||'',who:'',note:'',cat:'',plan:U.h.plan||'',date:U.ym===ymNow()?today():U.ym+'-01'});
   const K={wyd:['Wydatek','z','u','sprzedawca lub odbiorca'],prz:['Przelew','z','na','konto docelowe'],wpl:['Wpływ','na','od','od kogo']}[v.kind];
   const pill=(name,val,ph,extra='')=>`<input class="pill" name="${name}" value="${esc(val)}" placeholder="${ph}" autocomplete="off" ${extra}>`;
@@ -2345,9 +2379,10 @@ function composer(l,st){
       <div><span>dnia</span><input class="pill" type="date" name="date" value="${v.date}" aria-label="Data"></div>
     </div>
     <datalist id="cmpBanks">${banks.map(b=>`<option value="${esc(b)}">`).join('')}</datalist>
+    <label class="tog" style="justify-content:center"><input type="checkbox" name="q" ${v.q?'checked':''}>Wymaga weryfikacji</label>
     <p class="e" id="cmpErr" hidden></p>
     <footer>${l?'<button type="button" class="btn del" data-del>Usuń</button><button type="button" class="btn ghost" data-more>Więcej opcji</button>':''}<button class="btn primary" type="submit">Zapisz</button></footer></form>`;
-  const f=$('form',dlg),read=()=>({kind:v.kind,amount:f.amount.value,bank:f.bank.value,who:f.who.value,note:f.note.value,cat:f.cat?f.cat.value:v.cat,plan:f.plan?f.plan.value:v.plan,date:f.date.value});
+  const f=$('form',dlg),read=()=>({kind:v.kind,amount:f.amount.value,bank:f.bank.value,who:f.who.value,note:f.note.value,cat:f.cat?f.cat.value:v.cat,plan:f.plan?f.plan.value:v.plan,date:f.date.value,q:f.q.checked});
   const fit=el=>{el.style.width=Math.max(el.placeholder.length,el.value.length,4)+2+'ch'};
   for(const el of $$('input.pill:not([type=date]),.amt-p input',f)){fit(el);el.oninput=()=>fit(el)}
   for(const b of $$('[data-kind]',f))b.onclick=()=>composer(l,Object.assign(read(),{kind:b.dataset.kind}));
@@ -2361,7 +2396,7 @@ function composer(l,st){
     const bank=x.bank.trim(),who=x.who.trim();if(!bank)return err('Wpisz konto.');if(!who)return err(x.kind==='wyd'?'Wpisz sprzedawcę lub odbiorcę.':x.kind==='prz'?'Wpisz konto docelowe.':'Wpisz, od kogo jest wpływ.');
     if(!x.date)return err('Wybierz datę.');
     if(!S.banks.includes(bank))S.banks.push(bank);S.settings.lastBank=bank;
-    const o={date:x.date,bank,note:x.note.trim(),plan:x.plan&&x.plan!=='+'?x.plan:''};
+    const o={date:x.date,bank,note:x.note.trim(),plan:x.plan&&x.plan!=='+'?x.plan:'',q:!!x.q};
     if(x.kind==='wyd')Object.assign(o,{amount:r2(-amt),title:who,other:l&&LBUD.includes(l.type)?l.other||'':'',type:l&&LBUD.includes(l.type)&&l.amount<0?l.type:'zakup',cat:x.cat||(l?l.cat:'')||'',inB:!!x.cat});
     else if(x.kind==='prz'){const own=ownBank(who);Object.assign(o,{amount:r2(-amt),other:who,title:l&&['wlasny','wewn'].includes(l.type)?l.title:`Przelew na ${who}`,type:l&&['wlasny','wewn'].includes(l.type)?l.type:own?(bank.split(' ')[0]===who.split(' ')[0]?'wewn':'wlasny'):'przelew',cat:'',inB:false})}
     else Object.assign(o,{amount:r2(amt),other:who,title:l&&l.amount>0?l.title:`Wpływ od ${who}`,type:l&&l.amount>0?l.type:ownBank(who)?'wplywwl':'wplyw',cat:l&&l.amount>0?l.cat||'':'',inB:l&&l.amount>0?!!l.inB:false,plan:''});
