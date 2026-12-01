@@ -94,6 +94,10 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 - `sheet()`: stopka to „Wróć” (`onBack`, tekst) · „Anuluj” (obrys) · główna akcja; usuwanie jest osobnym przyciskiem pod stopką.
 - Pasek na telefonie: 5 zakładek naraz (20% szerokości), reszta po przesunięciu; `navEdges()` dodaje cień po stronie, gdzie jest ciąg dalszy.
 
+## Wyliczenie okresu (Start)
+
+`calcCard(b,ym)` to zawsze rozwinięta, pełna lista dla okresu z nagłówka: każdy wpływ, każda rata, każda kategoria i każda pozycja budżetu (także zerowa), słoik, wynik oraz to, co odłożone poza rachunkiem (nadpłaty, poduszka, inwestycje). Liczby muszą zgadzać się z licznikiem w `heroCard` (ten sam wzór na `free`). Nowy rodzaj pozycji w modelu = nowy wiersz tutaj; nie chowaj tej listy w `<details>` — użytkowniczka chce ją widzieć w całości co miesiąc.
+
 ## Wygląd (warstwa v3)
 
 - Bazą jest ciemny motyw (`settings.theme:'dark'`, jednorazowe przełączenie przez `themeV`); jasny nadal działa i każdą zmianę stylu trzeba sprawdzić w obu.
