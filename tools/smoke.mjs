@@ -62,7 +62,7 @@ r=await page.evaluate(()=>{
   S.plans.push({id:'pt',name:'Test',budget:100,from:'2026-01-01',to:'2026-01-31',note:''});const l=S.ledger.find(x=>x.amount<0&&x.type==='zakup'),n=S.ledger.length;l.plan='pt';ledSyncAll(S);
   const sumOk=planSum('pt')===-l.amount&&S.expenses.find(e=>e.lid===l.id).plan==='pt';
   ACT.planOpen({id:'pt'});ACT.planOpen({id:''});
-  composer(null);const f=document.querySelector('#sheet form');f.amount.value='12,50';f.bank.value='Revolut';f.who.value='Sklep X';f.note.value='prezent';f.cat.value=S.categories[0].id;f.plan.value='pt';f.requestSubmit();
+  composer(null);const f=document.querySelector('#sheet form');f.amount.value='12,50';f.bank.value='Revolut';f.who.value='Sklep X';f.note.value='prezent';f.cat.value=S.categories[0].id;f.planOn.checked=true;f.plan.value='pt';f.requestSubmit();
   const add=S.ledger.length===n+1&&S.ledger.at(-1).amount===-12.5&&S.ledger.at(-1).plan==='pt'&&planSum('pt')===-l.amount+12.5;
   S.settings.edit=true;for(const t of Object.keys(VIEWS)){U.tab=t;render()}
   ACT.edAmt({path:'goals.cushion.cash',label:'x'});document.querySelector('#f_v').value='123';document.querySelector('#f_ok').checked=true;document.querySelector('#sheet form').requestSubmit();

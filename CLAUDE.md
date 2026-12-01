@@ -81,6 +81,12 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 - Zakup z Potrzeb można podpiąć pod operację („Więcej ustawień” → „To zakup z Potrzeb”): `buys[].lid`.
 - Dolny pasek ma 8 zakładek i na wąskim ekranie przewija się w bok; nową zakładkę dopisuj do `TABS`, `VIEWS` i (jeśli nie jest miesięczna) do listy w `headerHTML`.
 
+## Formularz operacji (`composer`)
+
+- Układ: etykieta po lewej, pole na całą szerokość. „z” to lista kont (`ledBanks()` + „+ nowe konto…”); w przelewie „do” to lista: moje konta oraz grupa „Karty i kredyty — spłata” (konta z podpiętym długiem i długi bez konta jako `d:<id>`).
+- Wybranie karty lub kredytu jako celu przelewu = spłata: `ledSetDebt` zmniejsza dług o kwotę operacji (i aktualizuje się przy zmianie kwoty lub celu). W trybie karty (`S.card.on`, `S.card.debt`) spłata najpierw pokrywa wyciągi (`cardPays` z `lid`), reszta idzie w dług.
+- Plan wydatku: pole wyboru „dodaj do planu wydatku” (`planOn`) i dopiero wtedy lista planów.
+
 ## Wygląd (warstwa v3)
 
 - Bazą jest ciemny motyw (`settings.theme:'dark'`, jednorazowe przełączenie przez `themeV`); jasny nadal działa i każdą zmianę stylu trzeba sprawdzić w obu.
