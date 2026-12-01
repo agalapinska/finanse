@@ -96,6 +96,8 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 
 ## Wyliczenie okresu (Start)
 
+**Zasada użytkowniczki (2026-12-01): do rachunku wchodzi tylko to, co oznaczone jako zapłacone.** `periodCalc(b,ym)` liczy wynik okresu z zapłaconych rat (`payments().paid`), zapłaconych kosztów stałych (`fixPaid`: podpięte w Historii, odhaczone w Płatnościach albo z kwotą wpisaną w oknie pozycji), wpłaconego słoika, rezerw, całego budżetu zmiennego i jednorazowych. Niezapłacone pozycje planu są w `pending` i pokazują się osobno („po ich zapłaceniu zostanie…”) — nie odejmuj ich od głównej liczby. Licznik w `heroCard` i `calcCard` biorą liczby wyłącznie z `periodCalc`.
+
 `calcCard(b,ym)` to zawsze rozwinięta, pełna lista dla okresu z nagłówka: każdy wpływ, każda rata, każda kategoria i każda pozycja budżetu (także zerowa), słoik, wynik oraz to, co odłożone poza rachunkiem (nadpłaty, poduszka, inwestycje). Liczby muszą zgadzać się z licznikiem w `heroCard` (ten sam wzór na `free`). Nowy rodzaj pozycji w modelu = nowy wiersz tutaj; nie chowaj tej listy w `<details>` — użytkowniczka chce ją widzieć w całości co miesiąc.
 
 ## Jednorazowe i automatyczne czyszczenie duplikatów

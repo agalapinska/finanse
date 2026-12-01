@@ -1349,11 +1349,21 @@ function phaseBanner(){
 /* ---------- widok: Start ---------- */
 /* Wyliczenie okresu: pełna lista — każdy wpływ, rata, pozycja budżetu (także zerowa), słoik i to, co odłożone poza rachunkiem.
    Zawsze rozwinięte, dla okresu wybranego w nagłówku; liczby są te same co w liczniku na górze Startu. */
+/* Rachunek okresu wg zasady użytkowniczki: liczy się tylko to, co oznaczone jako zapłacone (raty, koszty stałe, słoik).
+   Zaplanowane, ale niezapłacone pozycje trafiają do `pending` — nie zmniejszają wyniku, pokazujemy je osobno jako „po zapłaceniu zostanie”.
+   Budżet zmienny wchodzi w całości (limit albo faktyczne wydatki, jeśli wyższe), rezerwy jako odkładane co okres. */
+function periodCalc(b,ym){
+  const inc=income(ym),inYM=e=>perOf(e.date)===ym,ps=payments(ym).filter(p=>p.key.startsWith('d:'));
+  const ratyPaid=r2(sum(ps.filter(p=>p.paid),p=>p.amount)),ratyDue=r2(sum(ps.filter(p=>!p.paid),p=>p.amount));
+  const fixPaid=r2(sum(b.cats,c=>c.fixPaid)),fixDue=r2(sum(b.cats,c=>sum(c.rows.filter(r=>r.it.type==='fix'&&!r.paid),r=>r.plan)));
+  const jarPaid=r2(sum(S.goalEvents.filter(e=>e.goal==='jar'&&inYM(e)),e=>e.amount)),jarDue=jarPaid>0?0:bilans(ym).jar;
+  const varMax=r2(sum(b.cats,c=>Math.max(c.varLimit,c.manual)));
+  const free=r2(inc.total-ratyPaid-fixPaid-b.res-jarPaid-varMax-b.once),pending=r2(ratyDue+fixDue+jarDue);
+  return{inc,ps,ratyPaid,ratyDue,fixPaid,fixDue,jarPaid,jarDue,varMax,free,pending,after:r2(free-pending)};
+}
 function calcCard(b,ym){
   if(b.limit<=0&&!S.expenses.length)return'';
-  const m=M(ym),inc=income(ym),bl=bilans(ym),inYM=e=>perOf(e.date)===ym,j=S.goals.jar,ps=payments(ym);
-  const jarPaid=sum(S.goalEvents.filter(e=>e.goal==='jar'&&inYM(e)),e=>e.amount),jar=Math.max(bl.jar,jarPaid);
-  const fixed=b.fixed+b.res,varMax=sum(b.cats,c=>Math.max(c.varLimit,c.manual)),free=r2(inc.total-bl.raty-fixed-jar-varMax-b.once);
+  const m=M(ym),pc=periodCalc(b,ym),inc=pc.inc,inYM=e=>perOf(e.date)===ym,j=S.goals.jar,ps=pc.ps,free=pc.free;
   const neg=x=>x>0.004?'−'+zl(x):zl(0);
   const H=(t,v,sub)=>`<div class="cl-h"><span>${t}${sub?`<small>${sub}</small>`:''}</span><span class="num">${v}</span></div>`;
   const R=(name,sub,v,cls,act)=>`<${act?'button':'div'} class="cl ${cls||''}" ${act||''}><span>${name}${sub?`<small>${sub}</small>`:''}</span><span class="v">${v}</span></${act?'button':'div'}>`;
@@ -1365,20 +1375,21 @@ function calcCard(b,ym){
     ${H('Wpływy','+'+zl(inc.total))}
     ${inc.rows.map(r=>R(esc(r.name),r.day?`stały · ${r.day}. dnia`:'stały','+'+zl(r.amount))).join('')}
     ${m.extras.length?m.extras.map(e=>R(esc([e.src,e.note].filter(Boolean).join(' · ')||'Nadwyżka'),`nadwyżka · ${dLabel(e.date)}`,'+'+zl(e.amount))).join(''):R('Nadwyżki','nieregularne — brak w tym okresie','+'+zl(0),'mute')}
-    ${H('Raty',neg(bl.raty))}
-    ${ps.filter(p=>p.key.startsWith('d:')).map(p=>R(esc(p.name),p.paid?'zapłacona':`do zapłaty${p.date?' · termin '+dLabel(p.date):''}`,neg(p.amount),p.paid?'':p.late?'bad':'mute','data-act="tab" data-tab="dlugi"')).join('')||R('Brak rat w tym okresie','',neg(0),'mute')}
-    ${H('Budżet',neg(fixed+varMax),`założone ${zl(b.limit,0)} · wydano ${zl(b.done,0)}`)}
+    ${H('Raty',neg(pc.ratyPaid),pc.ratyDue>0.5?`zapłacone · do zapłaty jeszcze ${zl(pc.ratyDue,0)}`:'zapłacone')}
+    ${ps.map(p=>R(esc(p.name),p.paid?'zapłacona':`nie zapłacono — nie liczę${p.date?' · termin '+dLabel(p.date):''}`,p.paid?neg(p.amount):zl(p.amount),p.paid?'':p.late?'bad':'mute','data-act="tab" data-tab="dlugi"')).join('')||R('Brak rat w tym okresie','',zl(0),'mute')}
+    ${H('Budżet',neg(pc.fixPaid+b.res+pc.varMax),`zapłacone koszty stałe, rezerwy i cały budżet zmienny${pc.fixDue>0.5?` · niezapłacone koszty stałe ${zl(pc.fixDue,0)}`:''}`)}
     ${b.cats.map(c=>{const n=cnt(c.id),hasVar=c.rows.some(r=>r.it.type==='var');
-      return`<div class="cl-c"><span>${esc(c.name)}</span><span class="num">${zl(c.spent,0)} <small>z ${zl(c.limit,0)}</small>${diff(c.spent-c.limit)}</span></div>
-      ${c.rows.map(({it,plan,act,paid})=>it.type==='fix'?R(esc(it.name),`koszt stały · ${paid?'zapłacono':'nie zapłacono'}${it.day?` · ${it.day}. dnia`:''}`,zl(paid?act:plan)+(paid?diff(act-plan,'do planu'):''),paid?'':'mute',`data-act="fixInfo" data-id="${it.id}"`)
+      return`<div class="cl-c"><span>${esc(c.name)}</span><span class="num">${zl(c.done+c.res,0)} <small>z ${zl(c.limit,0)}</small>${diff(c.done+c.res-c.limit)}</span></div>
+      ${c.rows.map(({it,plan,act,paid})=>it.type==='fix'?R(esc(it.name),`koszt stały · ${paid?'zapłacono':'nie zapłacono — nie liczę'}${it.day?` · ${it.day}. dnia`:''}`,zl(paid?act:plan)+(paid?diff(act-plan,'do planu'):''),paid?'':'mute',`data-act="fixInfo" data-id="${it.id}"`)
         :it.type==='res'?R(esc(it.name),'rezerwa · odkładane co okres',zl(plan),'',`data-act="itemEdit" data-id="${it.id}"`)
         :R(esc(it.name),'limit zmienny',zl(plan),'mute',`data-act="itemEdit" data-id="${it.id}"`)).join('')}
       ${R('Wydatki zmienne',`${n} ${plural(n,'transakcja','transakcje','transakcji')}${hasVar?` · limit ${zl(c.varLimit,0)}`:' · bez limitu'}`,zl(c.manual)+diff(c.manual-c.varLimit,hasVar?'do limitu':'bez limitu'),c.manual>c.varLimit+0.5?'bad':n?'':'mute',n?`data-act="insTx" data-id="${c.id}"`:'')}`}).join('')}
-    ${H('Słoik',neg(jar))}
-    ${R(esc(j.target>0?j.name:'Cel dodatkowy'),j.target>0?(jarPaid>0?`wpłacono ${zl(jarPaid)}`:j.monthly>0?'do wpłaty w tym okresie':'bez stałej wpłaty'):'nieustawiony',neg(jar),jarPaid>0?'':'mute','data-act="tab" data-tab="cele"')}
+    ${H('Słoik',neg(pc.jarPaid))}
+    ${R(esc(j.target>0?j.name:'Cel dodatkowy'),j.target>0?(pc.jarPaid>0?`wpłacono ${zl(pc.jarPaid)}`:j.monthly>0?`nie wpłacono — nie liczę (plan ${zl(j.monthly,0)})`:'bez stałej wpłaty'):'nieustawiony',neg(pc.jarPaid),pc.jarPaid>0?'':'mute','data-act="tab" data-tab="cele"')}
     ${H('Jednorazowe',neg(b.once),'poza limitami kategorii')}
     ${one.length?one.map(e=>R(esc(e.note||'Wydatek'),`${dLabel(e.date)} · ${esc(cat(e.cat).name)}`,neg(e.amount),'',e.lid?`data-act="ledEdit" data-id="${e.lid}"`:`data-act="expEdit" data-id="${e.id}"`)).join(''):R('Wydatki jednorazowe','brak w tym okresie',zl(0),'mute')}
     <div class="kv total"><span>${free<0?'Brakuje':'Zostaje'}</span><span class="am num" ${free<0?'style="color:var(--danger)"':''}>${zl(free)}</span></div>
+    ${pc.pending>0.5?`${R('Zaplanowane, jeszcze niezapłacone','raty, koszty stałe i słoik bez oznaczenia „zapłacone”',zl(pc.pending),'mute')}${R('Po ich zapłaceniu '+(pc.after<0?'zabraknie':'zostanie'),'',zl(Math.abs(pc.after)),pc.after<0?'bad':'')}`:''}
     ${H('Odłożone poza rachunkiem',zl(sum(nad,e=>e.amount)+sum(cus,e=>e.amount)+sum(inv,l=>-l.amount)),'nie zmniejsza kwoty powyżej')}
     ${nad.length?nad.map(e=>R('Nadpłata: '+esc(debt(e.debt)?.name||'dług'),dLabel(e.date),zl(e.amount))).join(''):R('Nadpłaty długów','brak w tym okresie',zl(0),'mute')}
     ${cus.length?cus.map(e=>R(e.amount<0?'Wypłata z poduszki':'Wpłata na poduszkę',dLabel(e.date)+(e.note?' · '+esc(e.note):''),signed(e.amount))).join(''):R('Poduszka bezpieczeństwa','brak wpłat w tym okresie',zl(0),'mute')}
@@ -1400,17 +1411,13 @@ function heroCard(b,ym){
   const bl=bilans(ym);
   if(b.limit<=0)return`<section class="card hero"><div class="h">Wydane ${cur?'w tym miesiącu':'— '+ymLabel(ym)}</div><div class="big">${fmt(b.manual,0)}<small> zł</small></div>
     <div class="sub">Ustaw limity kategorii, a zobaczysz tutaj, ile zostało do końca miesiąca.</div><div class="btns"><button class="btn sm primary" data-act="tab" data-tab="budzet">Ustaw budżet</button></div></section>`;
-  /* Główna liczba: wpływy z miesiąca minus raty, koszty stałe, słoik i CAŁY budżet zmienny (limity liczone na maksa).
-     Wpłaty na poduszkę i nadpłaty długów celowo NIE wchodzą do rachunku — odkłada się to, co tu zostaje. */
-  const inc=income(ym),inYM=e=>perOf(e.date)===ym,j=S.goals.jar;
-  const jar=Math.max(bl.jar,sum(S.goalEvents.filter(e=>e.goal==='jar'&&inYM(e)),e=>e.amount));
-  const saved=r2(sum(S.debtEvents.filter(e=>e.kind==='nadplata'&&inYM(e)),e=>e.amount)+sum(S.goalEvents.filter(e=>e.goal==='cushion'&&inYM(e)),e=>e.amount));
-  const fixed=b.fixed+b.res,varMax=sum(b.cats,c=>Math.max(c.varLimit,c.manual)),free=r2(inc.total-bl.raty-fixed-jar-varMax-b.once);
-  const row=(l,v,sub)=>`<div class="kv"><span>${l}${sub?`<small style="display:block">${sub}</small>`:''}</span><span class="am num">${v}</span></div>`;
+  /* Główna liczba = periodCalc().free: wpływy minus to, co ZAPŁACONE (raty, koszty stałe, słoik), rezerwy, cały budżet zmienny i jednorazowe.
+     Niezapłacone pozycje planu nie wchodzą do liczby — są w zdaniu pod spodem. Poduszka i nadpłaty też poza rachunkiem. */
+  const pc=periodCalc(b,ym),free=pc.free;
   return`<section class="card hero ${free<0?'neg':''}">
     <div class="h"><span>${free<0?'Brakuje':'Zostaje'} ${cur?'w tym miesiącu':'— '+ymLabel(ym)}</span>${st==='warn'?'<span class="badge warn">szybsze tempo</span>':''}</div>
     ${gauge(pct,pace,st,`<div class="big">${fmt(Math.abs(free),0)}<small> zł</small></div><small>${fmt(pct*100,0)}% limitów wydane</small>`)}
-    <div class="sub" style="text-align:center">${free<0?'Tyle zabraknie, jeśli wydasz cały zaplanowany budżet.':'Tyle możesz odłożyć: po ratach, kosztach stałych i całym zaplanowanym budżecie.'}</div>
+    <div class="sub" style="text-align:center">${free<0?'Tyle brakuje po tym, co zapłacone, i całym budżecie zmiennym.':'Po tym, co zapłacone, i całym budżecie zmiennym.'}${pc.pending>0.5?` Zaplanowane, jeszcze niezapłacone: <strong>${zl(pc.pending,0)}</strong> — po nich ${pc.after<0?'zabraknie':'zostanie'} <strong>${zl(Math.abs(pc.after),0)}</strong>.`:''}</div>
     <div class="meta">${b.left<0?`<span style="color:var(--danger);font-weight:600">Limity przekroczone o ${zl(-b.left)}</span>`:`W limitach do wydania: <strong>${zl(b.left)}</strong> z ${zl(b.varLimit)}${cur&&b.left>0?` · ${zl(b.left/dl,0)} dziennie przez ${dl} ${plural(dl,'dzień','dni','dni')}`:''}`}</div>
   </section>`;
 }

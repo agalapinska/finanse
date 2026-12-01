@@ -140,6 +140,8 @@ r=await page.evaluate(()=>{
   composer(null,{kind:'wyd',amount:'21',bank:'Revolut',who:'Kiosk',note:'',cat:c,fx:'',plan:'',inc:'',imp:true,date:today()});document.querySelector('#sheet form').requestSubmit();
   const il=S.ledger.at(-1);res.impLed=il.imp===true&&S.expenses.some(e=>e.lid===il.id&&e.imp);ledForm(il);res.foot=!!document.querySelector('#sheet [data-back]')&&document.querySelectorAll('#sheet footer .btn').length===3&&!!document.querySelector('#sheet .delrow [data-del]');document.querySelector('#sheet').close();
   S.ledger.push({id:'bigL',date:today(),bank:'Revolut',amount:-9000,title:'Duży zakup',note:'',type:'zakup',cat:c,other:'',inB:true});ledSyncAll(S);const bb=budget(ymNow());const cc=calcCard(bb,ymNow());res.why=bb.left<0&&/Wyliczenie okresu/.test(cc)&&/z wyciągów/.test(cc)&&S.items.every(i=>cc.includes(esc(i.name)))&&S.categories.every(k=>cc.includes(esc(k.name)));S.ledger=S.ledger.filter(l=>l.id!=='bigL');ledSyncAll(S);
+  {const ym=ymNow(),fi=S.items.find(i=>i.type==='fix'),mm=M(ym);delete mm.fixed[fi.id];mm.paid[fi.id]=false;const p0=periodCalc(budget(ym),ym);mm.paid[fi.id]=true;const p1=periodCalc(budget(ym),ym);
+    res.paidOnly=r2(p0.free-p1.free)===itemAmt(fi,ym)&&r2(p0.pending-p1.pending)===itemAmt(fi,ym)&&r2(p0.after-p1.after)===0&&/nie zapłacono — nie liczę/.test((mm.paid[fi.id]=false,calcCard(budget(ym),ym)))}
   U.tab='transakcje';U.tx.seg='wnioski';render();res.impCard=document.querySelector('#view').innerHTML.includes('data-chart="imp"');
   U.tab='start';render();return res});
 ok(Object.values(r).every(Boolean),'inwestycje (pozycja, pula, rozdzielenie, wycena, widget w Celach), duplikaty, rata z Historii zamiast odhaczenia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
