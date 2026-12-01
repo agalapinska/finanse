@@ -609,8 +609,9 @@ dialog{border-radius:30px 30px 0 0;box-shadow:inset 0 0 0 1px color-mix(in srgb,
 .cmp .sent>div{justify-content:flex-start;flex-wrap:nowrap;gap:10px}
 .cmp .sent>div[hidden]{display:none}
 .cmp .sent>div>span{width:86px;font-size:13px;color:var(--muted)}
-.cmp .sent .pill,.cmp .sent input.pill,.cmp .sent .amt-p{flex:1 1 0;width:auto;min-height:44px;font-weight:600;border-radius:14px}
+.cmp .sent .pill,.cmp .sent input.pill,.cmp .sent select.pill,.cmp .sent .amt-p{flex:1 1 0;width:auto;min-height:44px;font-weight:600;border-radius:14px}
 .cmp .amt-p input{flex:1;width:100%;text-align:left}
+.cmp .sent select.pill{max-width:100%}
 .cmp .sent .link{flex:none;font-size:13px}
 .cmp .sent .tog{flex:1;min-height:44px;color:var(--text)}
 .cmp .chint{margin:-2px 0 2px 96px;font-size:12.5px;color:var(--accent)}
@@ -2843,13 +2844,22 @@ function composer(l,st){
       ${own.length?`<optgroup label="Moje konta">${own.map(a=>opt(a.name,a.name,v.who)).join('')}</optgroup>`:''}
       ${cards.length+loose.length?`<optgroup label="Karty i kredyty — spłata">${cards.map(a=>opt(a.name,`${a.name} · do spłaty ${zl(debt(a.debt).balance,0)}`,v.who)).join('')}${loose.map(d=>opt('d:'+d.id,`${d.name} · do spłaty ${zl(d.balance,0)}`,v.who)).join('')}</optgroup>`:''}
       <option value="+">+ inne konto lub odbiorca…</option></select>`};
+  /* wpływ: „od” też z listy kont i kart; osoba lub firma spoza listy przez „+ inna…” */
+  const srcSel=()=>{
+    if(v.whoNew!=null)return txt('whoNew',v.whoNew,'osoba lub firma','aria-label="Od kogo"')+back('who');
+    const accs=S.accounts.filter(a=>a.name!==v.bank),own=accs.filter(a=>!(a.debt&&debt(a.debt))),cards=[...accs.filter(a=>a.debt&&debt(a.debt)).map(a=>a.name),...loose.map(d=>d.name)];
+    const known=!v.who||accs.some(a=>a.name===v.who)||cards.includes(v.who);
+    return`<select class="pill" name="who" aria-label="Od kogo"><option value="">wybierz</option>${known?'':opt(v.who,v.who,v.who)}
+      ${own.length?`<optgroup label="Moje konta">${own.map(a=>opt(a.name,a.name,v.who)).join('')}</optgroup>`:''}
+      ${cards.length?`<optgroup label="Karty i kredyty">${cards.map(n=>opt(n,n,v.who)).join('')}</optgroup>`:''}
+      <option value="+">+ inna osoba lub firma…</option></select>`};
   const dlg=$('#sheet');
   dlg.innerHTML=`<form class="cmp" novalidate><header><h2>${n?'Nowa operacja':'Operacja'}</h2><button type="button" class="link" data-more>Więcej ustawień</button></header>
     <div class="seg wide" role="group" aria-label="Rodzaj">${[['wyd','Wydatek'],['prz','Przelew'],['wpl','Wpływ']].map(([k,t])=>`<button type="button" data-kind="${k}" aria-pressed="${v.kind===k}">${t}</button>`).join('')}</div>
     <div class="sent">
       <div><span>kwota</span><label class="pill amt-p"><input name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(v.amount)}" aria-label="Kwota"><i>zł</i></label></div>
       <div><span>${K[0]}</span>${bankSel()}</div>
-      <div><span>${K[1]}</span>${v.kind==='prz'?destSel():txt('who',v.who,K[2],`aria-label="${K[2]}"`)}</div>
+      <div><span>${K[1]}</span>${v.kind==='prz'?destSel():v.kind==='wpl'?srcSel():txt('who',v.who,K[2],`aria-label="${K[2]}"`)}</div>
       ${v.kind==='prz'?'<p class="chint" id="cmpDebt" hidden></p>':''}
       <div><span>${v.kind==='wpl'?'tytułem':'po co'}</span>${txt('note',v.note,'cel, tytuł, notatka…','aria-label="Po co"')}</div>
       ${v.kind==='wyd'?`<div><span>kategoria</span>${v.catNew!=null?txt('catNew',v.catNew,'nazwa nowej kategorii','aria-label="Nowa kategoria"')+back('cat'):`<select class="pill" name="cat" aria-label="Kategoria"><option value="">poza budżetem</option>${S.categories.map(c=>`<option value="${c.id}" ${c.id===v.cat?'selected':''}>${esc(c.name)}</option>`).join('')}</select><button type="button" class="link" data-catnew>+ dodaj</button>`}</div>
@@ -2868,10 +2878,10 @@ function composer(l,st){
   for(const b of $$('[data-kind]',f))b.onclick=()=>{const k=b.dataset.kind,x=read();re({kind:k,who:k==='prz'||v.kind==='prz'?'':x.whoNew??x.who,whoNew:null})};
   for(const b of $$('[data-back]',f))b.onclick=()=>re({[b.dataset.back+'New']:null});
   $('[data-close]',f).onclick=()=>dlg.close();
-  if(f.bank)f.bank.onchange=()=>{if(f.bank.value==='+')re({bank:'',bankNew:''});else if(v.kind==='prz')re({})};
+  if(f.bank)f.bank.onchange=()=>{if(f.bank.value==='+')re({bank:'',bankNew:''});else if(v.kind!=='wyd')re({})};
   const dh=$('#cmpDebt',f),debtOf=w=>{w=String(w||'');if(w.startsWith('d:'))return debt(w.slice(2));const a=accByName(w);return a&&a.debt?debt(a.debt):null};
   const hint=()=>{if(!dh)return;const d=debtOf(val('who')),a=parseAmt(f.amount.value);dh.hidden=!d;if(d)dh.innerHTML=`To spłata: <strong>${esc(d.name)}</strong>${a>0?` — do spłaty zostanie ${zl(Math.max(0,r2(d.balance+(l&&l.debt===d.id&&l.amount<0?-l.amount:0)-a)))}`:''}.`};
-  if(f.who&&v.kind==='prz')f.who.onchange=()=>{if(f.who.value==='+')re({who:'',whoNew:''});else hint()};
+  if(f.who&&f.who.tagName==='SELECT')f.who.onchange=()=>{if(f.who.value==='+')re({who:'',whoNew:''});else hint()};
   f.amount.addEventListener('input',hint);hint();
   const cn=$('[data-catnew]',f);if(cn)cn.onclick=()=>re({cat:'',catNew:''});
   const inw=$('[data-incnew]',f);if(inw)inw.onclick=()=>re({inc:'',incNew:''});
@@ -2882,7 +2892,7 @@ function composer(l,st){
     const x=read(),amt=parseAmt(x.amount),err=m=>{const p=$('#cmpErr',f);p.textContent=m;p.hidden=false;return null};
     if(!(amt>0))return err('Wpisz kwotę większą od zera.');
     const bank=(x.bankNew!=null?x.bankNew:x.bank==='+'?'':x.bank).trim();let who=(x.whoNew!=null?x.whoNew:x.who==='+'?'':x.who).trim(),debtId='';
-    if(!bank)return err('Wybierz konto.');if(!who)return err(x.kind==='wyd'?'Wpisz sprzedawcę lub odbiorcę.':x.kind==='prz'?'Wybierz konto docelowe.':'Wpisz, od kogo jest wpływ.');
+    if(!bank)return err('Wybierz konto.');if(!who)return err(x.kind==='wyd'?'Wpisz sprzedawcę lub odbiorcę.':x.kind==='prz'?'Wybierz konto docelowe.':'Wybierz albo wpisz, od kogo jest wpływ.');
     if(!x.date)return err('Wybierz datę.');
     if(x.kind!=='wpl'&&x.planOn&&(!x.plan||x.plan==='+'))return err('Wybierz plan albo odznacz „dodaj do planu wydatku”.');
     if(x.kind==='prz'&&who.startsWith('d:')){const d=debt(who.slice(2));if(d){debtId=d.id;who=d.name}}
