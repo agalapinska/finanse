@@ -87,6 +87,13 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 - Wybranie karty lub kredytu jako celu przelewu = spłata: `ledSetDebt` zmniejsza dług o kwotę operacji (i aktualizuje się przy zmianie kwoty lub celu). W trybie karty (`S.card.on`, `S.card.debt`) spłata najpierw pokrywa wyciągi (`cardPays` z `lid`), reszta idzie w dług.
 - Plan wydatku: pole wyboru „dodaj do planu wydatku” (`planOn`) i dopiero wtedy lista planów.
 
+## Impulsy, przegląd przesuwaniem, przyciski arkusza
+
+- Impuls: `l.imp` w `S.ledger` (źródło prawdy dla operacji z Historii) i `e.imp` w `S.expenses` (`ledSyncAll` kopiuje l→e, `expToLed` e→l). Oznaczanie: formularz operacji, edycja ręcznego wydatku, przycisk w przeglądzie tygodnia. Kolor `--imp` (pomarańcz) jest tylko dla impulsów. `impCard(ym)` we Wnioskach sumuje `impOf(ym)` i rysuje 6 okresów; filtr „Impulsy” w Historii.
+- Przegląd tygodnia (`revQueue`): wydatki z bieżącego okresu i ostatnich 7 dni bez flagi `e.sw` (przesunięte) oraz świeży import (`src && !rev`). Przesunięcie: w lewo zachcianka, w prawo potrzeba, w dół oszczędności.
+- `sheet()`: stopka to „Wróć” (`onBack`, tekst) · „Anuluj” (obrys) · główna akcja; usuwanie jest osobnym przyciskiem pod stopką.
+- Pasek na telefonie: 5 zakładek naraz (20% szerokości), reszta po przesunięciu; `navEdges()` dodaje cień po stronie, gdzie jest ciąg dalszy.
+
 ## Wygląd (warstwa v3)
 
 - Bazą jest ciemny motyw (`settings.theme:'dark'`, jednorazowe przełączenie przez `themeV`); jasny nadal działa i każdą zmianę stylu trzeba sprawdzić w obu.

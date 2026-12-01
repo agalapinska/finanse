@@ -50,6 +50,7 @@ ok(r.added===2&&r.internal===1&&r.income===1&&r.other===1,'import CSV: 2 nowe, p
 r=await page.evaluate(c=>{const r=importRevolut(c);return{added:r.added,dup:r.dup}},CSV);
 ok(r.added===0&&r.dup===4,'import CSV: ponowny import niczego nie dubluje');
 s=await S();ok(s.ledger.length===4&&s.ledger.filter(l=>l.exp).length===2&&s.ledger.some(l=>l.type==='wewn')&&s.ledger.some(l=>l.type==='wplyw'),'historia: każda operacja z wyciągu, wydatki powiązane z budżetem');
+await page.evaluate(()=>{for(const e of S.expenses)if(!e.src)e.sw=true});
 await page.click('#nav [data-tab=transakcje]');await page.click('[data-act=txSeg][data-s=lista]');await page.click('.txbar [data-act=review]');
 await page.keyboard.press('ArrowRight');await page.waitForTimeout(350);await page.keyboard.press('ArrowLeft');await page.waitForTimeout(350);await page.click('[data-act=revClose]');
 s=await S();const imp=s.expenses.slice(before);
@@ -127,6 +128,11 @@ r=await page.evaluate(()=>{
   if(d){const e0=rataEv(d.id,ym);if(e0)delDebtEvent(e0.id);const nad=()=>S.debtEvents.filter(e=>e.debt===d.id&&e.kind==='nadplata').length,n0=nad();
     togglePay('d:'+d.id,ym);const l={id:'rataL',date:today(),bank:'Revolut',amount:-d.payment,title:'Rata',note:'',type:'przelew',cat:'',other:'',inB:false};S.ledger.push(l);ledSetDebt(l,d.id,'rata');
     const rs=S.debtEvents.filter(e=>e.debt===d.id&&e.kind==='rata'&&e.ym===ym);res.rata=rs.length===1&&rs[0].id===l.dev&&nad()===n0&&togglePay('d:'+d.id,ym)===false&&!!rataEv(d.id,ym)}
+  const ie={id:'impE',ts:Date.now(),date:today(),amount:33,cat:c,note:'kaprys',rev:true};S.expenses.push(ie);res.queue=revQueue().some(e=>e.id==='impE');
+  ACT.review();while(RV&&RV.q[RV.i]&&RV.q[RV.i].id!=='impE')ACT.revSkip();ACT.revImp();res.imp=ie.imp===true&&impOf(ymNow()).some(e=>e.id==='impE');ACT.revClose();
+  composer(null,{kind:'wyd',amount:'21',bank:'Revolut',who:'Kiosk',note:'',cat:c,fx:'',plan:'',inc:'',imp:true,date:today()});document.querySelector('#sheet form').requestSubmit();
+  const il=S.ledger.at(-1);res.impLed=il.imp===true&&S.expenses.some(e=>e.lid===il.id&&e.imp);ledForm(il);res.foot=!!document.querySelector('#sheet [data-back]')&&document.querySelectorAll('#sheet footer .btn').length===3&&!!document.querySelector('#sheet .delrow [data-del]');document.querySelector('#sheet').close();
+  U.tab='transakcje';U.tx.seg='wnioski';render();res.impCard=document.querySelector('#view').innerHTML.includes('data-chart="imp"');
   U.tab='start';render();return res});
 ok(Object.values(r).every(Boolean),'inwestycje (pozycja, pula, rozdzielenie, wycena, widget w Celach), duplikaty, rata z Historii zamiast odhaczenia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
 await page.evaluate(()=>{localStorage.clear();location.hash='start'});await page.reload();
