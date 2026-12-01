@@ -396,12 +396,33 @@ dialog footer .primary{flex:1}
 .rv-b.s.on button{background:color-mix(in srgb,var(--bs) 24%,var(--surface))}
 .rv-b.n.on button{background:color-mix(in srgb,var(--bn) 22%,var(--surface))}
 .rv-done{flex:1;display:grid;align-content:center;gap:14px;text-align:center}
+.hsum{font-size:13px;color:var(--text-2);margin:0 2px 10px}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;border-top:1px solid var(--line);min-height:60px}
+.hrow:first-child{border-top:0}
+.hrow.q{box-shadow:inset 3px 0 0 var(--warn-fill);padding-left:10px}
+.hmain{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 0;width:100%}
+.hd{flex:none;width:34px;text-align:center;font-weight:700;font-size:15px;line-height:1.05}
+.hd small{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.ht{min-width:0;display:grid}
+.ht b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ht small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ht .hn{color:var(--text-2);font-style:italic}
+.ha{font-weight:650;white-space:nowrap;text-align:right}
+.ha small{display:block;font-weight:500;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.hrow.r-in .ha{color:var(--accent)}
+.hrow.r-mv .ha{color:var(--muted)}
+.hc{display:none}
+.nav{grid-template-columns:repeat(6,1fr)}
+.nav button{font-size:10.5px}
 .ib{position:relative}
 .ib .dot{position:absolute;top:9px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--warn-fill)}
 .thm{display:none}
 .month b{min-width:122px}
 @media (min-width:900px){
   .tiles{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .hrow{grid-template-columns:minmax(0,1fr) 220px 130px}
+  .hc{display:block}
+  .hc select{width:100%;min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 8px;font-size:13.5px;outline:0}
   .split{flex-direction:row;gap:22px}
   .thm{display:grid}
   .month b{min-width:136px}
@@ -422,9 +443,9 @@ dialog footer .primary{flex:1}
   .hdr{padding:12px 24px;max-width:1128px;margin:0 auto;background:var(--bg)}
   .app{padding-bottom:48px}
   .nav{top:12px;bottom:auto;left:max(170px,calc(50% - 380px));right:auto;display:flex;gap:4px;padding:4px;border:0;border-radius:16px;background:var(--surface-2);backdrop-filter:none}
-  .nav button{display:flex;align-items:center;gap:8px;padding:0 14px;min-height:38px;font-size:14px;border-radius:12px}
+  .nav button{display:flex;align-items:center;gap:8px;padding:0 12px;min-height:38px;font-size:14px;border-radius:12px}
   .nav button[aria-current=page]{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.12)}
-  .nav svg{width:18px;height:18px}
+  .nav svg{display:none}
   .nav .dot{top:6px;left:auto;right:6px;border-color:var(--surface-2)}
   .toast{bottom:32px}
 }
@@ -502,7 +523,7 @@ const ICON={
   up:'<path d="m6 14.5 6-6 6 6"/>',down:'<path d="m6 9.5 6 6 6-6"/>',
   x:'<path d="M6 6l12 12M18 6 6 18"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   in:'<path d="M12 4v14M6 12l6 6 6-6"/>',
-  plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',hist:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',search:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
   tx:'<rect x="3.5" y="4" width="7" height="7" rx="2"/><rect x="13.5" y="4" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
 };
 const ico=(n,s=22)=>`<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
@@ -525,12 +546,29 @@ function defaults(){
       {id:'r6',m:'Apple|Netflix|Spotify|YouTube|HBO|Disney|^Play|Orange|T-Mobile|Vectra|UPC|Opłata za plan',cat:'subs',b:'w'},
       {id:'r7',m:'IKEA|Leroy|Castorama|Jysk|Energa|PGE|Tauron|Enea|PGNiG',cat:'mieszkanie',b:'n'},
       {id:'r8',m:'Allegro|Vinted|AliExpress|Zalando|Temu|Shein|InPost|Empik',cat:'inne',b:'w'},
-    ],learn:{},dismissed:{},
+    ],learn:{},dismissed:{},ledger:[],banks:['Revolut'],
     items:[],expenses:[],months:{},debtEvents:[],goalEvents:[],reservePays:[],history:{},
     goals:{cushion:{cash:0,account:0},jar:{name:'Cel dodatkowy',target:0,balance:0,monthly:0,day:null},assets:[]},
     card:{on:false,name:'',target:0,benefit:0,benefitName:'',period:'month',close:null,due:null,limit:null,debt:'',since:'',quick:true},cardPays:[],
     sync:{last:''},
   };
+}
+/* ---------- historia operacji bankowych ---------- */
+/* S.ledger = każda operacja z wyciągu (także przelewy własne i wpływy). Wiersz z inB tworzy powiązany wpis w S.expenses,
+   więc budżet, lista i wnioski liczą tylko to, co zostało świadomie zaksięgowane. */
+const LT={zakup:'Zakup',przelew:'Przelew do osoby lub firmy',gotowka:'Wypłata gotówki',oplata:'Opłata bankowa',zwrot:'Zwrot',wlasny:'Przelew na własne konto',wewn:'Przeniesienie między kontami',dlug:'Spłata długu',inwest:'Oszczędności / inwestycja',wplyw:'Wpływ',wplywwl:'Wpływ z własnego konta'};
+const LBUD=['zakup','przelew','gotowka','oplata','zwrot'];
+function ledSyncAll(s){
+  const ex=new Map(s.expenses.map(e=>[e.id,e])),cats=new Map(s.categories.map(c=>[c.id,c])),drop=new Set();
+  for(const l of s.ledger){
+    const inv=l.type==='inwest',want=l.inB&&(inv||(LBUD.includes(l.type)&&cats.has(l.cat)));let e=ex.get(l.exp||'x'+l.id);
+    if(!want){if(e&&e.lid===l.id)drop.add(e.id);delete l.exp;continue}
+    if(!e){e={id:'x'+l.id,ts:Date.parse(l.date)||0,src:'rev',rev:true,lid:l.id};s.expenses.push(e);ex.set(e.id,e)}
+    l.exp=e.id;e.lid=l.id;e.date=l.date;e.amount=Math.round(-l.amount*100)/100;e.cat=inv?'':l.cat;e.note=l.title;
+    if(inv)e.b='s';else if(!e.b||e.b==='s')e.b=cats.get(l.cat).b||'w';
+    if(l.fx)e.fx=l.fx;else delete e.fx;if(l.k)e.k=l.k;
+  }
+  if(drop.size)s.expenses=s.expenses.filter(e=>!drop.has(e.id));
 }
 function migrate(s){
   const d=defaults(),st=s.settings=s.settings||{};
@@ -543,7 +581,9 @@ function migrate(s){
   if(!Array.isArray(s.goals.assets))s.goals.assets=[];
   if(!Array.isArray(s.rules))s.rules=d.rules;for(const r of s.rules)if(!r.id)r.id=uid();
   s.learn=s.learn||{};s.dismissed=s.dismissed||{};
+  if(!Array.isArray(s.ledger))s.ledger=[];if(!Array.isArray(s.banks))s.banks=['Revolut'];
   for(const c of s.categories)if(c&&!c.b)c.b=/życi|jedzen|mieszk|dom|auto|transport|zdrow|prac|magazyn|dziec|rachun/i.test(c.name||'')?'n':'w';
+  try{ledSyncAll(s)}catch(e){}
   if(!Array.isArray(s.settings.split)||s.settings.split.length!==3)s.settings.split=[50,30,20];
   s.v=2;if(s.updatedAt===undefined)s.updatedAt=null;
   return s;
@@ -560,7 +600,7 @@ function save(touch=true){
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){STORE_OK=false;if(!save.warned){save.warned=1;setTimeout(()=>toast('Uwaga: ta przeglądarka nie zapisuje danych (tryb podglądu lub prywatny)'),400)}}
 }
 const tsLabel=ms=>{if(!ms)return'—';const d=new Date(ms),t=iso(d);return`${t===today()?'dziś':dLabel(t)+(t.slice(0,4)!==today().slice(0,4)?' '+t.slice(0,4):'')}, ${pad(d.getHours())}:${pad(d.getMinutes())}`};
-const U={tab:'start',ym:ymNow(),scope:'lawina',open:new Set(),q:{amt:'',note:'',date:null},hint:true,tx:{q:'',b:'',seg:'sum'}};
+const U={tab:'start',ym:ymNow(),scope:'lawina',open:new Set(),q:{amt:'',note:'',date:null},hint:true,tx:{q:'',b:'',seg:'sum'},h:{q:'',f:'all',bank:''}};
 let _sim=null;
 
 /* ---------- model: miesiąc, budżet ---------- */
@@ -967,7 +1007,7 @@ function cloudCard(){
 }
 
 /* ---------- widok: nagłówek, nawigacja ---------- */
-const TABS=[['start','Start','home'],['transakcje','Transakcje','tx'],['budzet','Budżet','budget'],['dlugi','Długi','debt'],['cele','Cele','goal']];
+const TABS=[['start','Start','home'],['transakcje','Transakcje','tx'],['historia','Historia','hist'],['budzet','Budżet','budget'],['dlugi','Długi','debt'],['cele','Cele','goal']];
 function headerHTML(){
   const dark=document.documentElement.dataset.theme==='dark',monthly=U.tab!=='cele'&&U.tab!=='ustawienia';
   return`<div class="brand">Finanse domowe</div>
@@ -1573,6 +1613,15 @@ const ACT={
     const c=budget(date.slice(0,7)).cats.find(c=>c.id===d.cat);
     toast(`Zapisano ${zl(amt)} · ${esc(c.name)}${e.card?' · kartą':''}${c.limit>0&&c.left<0?` — ponad limit o ${zl(-c.left,0)}`:''}`,{label:'Cofnij',fn(){S.expenses=S.expenses.filter(x=>x.id!==e.id);done()}});
   },
+  ledAdd(){ledForm(null)},
+  ledEdit(d){const l=S.ledger.find(x=>x.id===d.id);if(l)ledForm(l)},
+  ledF(d){U.h.f=d.f;render()},
+  ledBank(d){U.h.bank=d.b;render()},
+  ledBulk(){
+    const l=ledList(U.ym).filter(x=>LBUD.includes(x.type)&&!x.inB&&cat(x.cat));if(!l.length)return;
+    for(const x of l)x.inB=true;ledSyncAll(S);done();
+    toast(`Zaksięgowano w budżecie: ${l.length} ${plural(l.length,'wydatek','wydatki','wydatków')}`,{label:'Cofnij',fn(){for(const x of l)x.inB=false;ledSyncAll(S);done()}});
+  },
   expNew(){ACT.expEdit({})},
   expEdit(d){
     const e=S.expenses.find(x=>x.id===d.id),n=!e;if(d.id&&!e)return;
@@ -1584,10 +1633,10 @@ const ACT={
       ...(S.card.on||e?.card?[{k:'card',label:'Zapłacone kartą kredytową',type:'check',value:e?!!e.card:!!(S.card.on&&S.card.quick)}]:[])],
       onSubmit(v){
         if(v.cat==='')v.b='s';else if(!v.b)v.b=catB(v.cat);
-        if(e){Object.assign(e,v);if(e.src){e.rev=true;if(e.note)S.learn[mkey(e.note)]={cat:e.cat,b:e.b}}}
+        if(e){Object.assign(e,v);if(e.src){e.rev=true;if(e.note)S.learn[mkey(e.note)]={cat:e.cat,b:e.b}}expToLed(e);ledSyncAll(S)}
         else S.expenses.push(Object.assign({id:uid(),ts:Date.now(),rev:true},v));
       },
-      onDelete:e?()=>{S.expenses=S.expenses.filter(x=>x.id!==e.id);done();toast('Usunięto transakcję',{label:'Cofnij',fn(){S.expenses.push(e);done()}})}:null});
+      onDelete:e?()=>{const l=e.lid&&S.ledger.find(z=>z.id===e.lid);if(l){l.inB=false;delete l.exp}S.expenses=S.expenses.filter(x=>x.id!==e.id);done();toast(l?'Wydatek zdjęty z budżetu — operacja została w Historii':'Usunięto transakcję',{label:'Cofnij',fn(){if(l)l.inB=true;else S.expenses.push(e);ledSyncAll(S);done()}})}:null});
   },
   txSeg(d){U.tx.seg=d.s;if(U.tab!=='transakcje'){U.tab='transakcje';history.replaceState(null,'','#transakcje')}render();scrollTo(0,0)},
   txF(d){U.tx.b=d.b;render()},
@@ -1604,7 +1653,7 @@ const ACT={
   revSkip(){if(!RV||RV.i>=RV.q.length)return;RV.hist.push({skip:1});RV.i++;renderRev()},
   revUndo(){
     if(!RV||!RV.hist.length)return;const h=RV.hist.pop();RV.i--;
-    if(!h.skip){const e=S.expenses.find(x=>x.id===h.id);if(e){RV.sum[h.b]-=e.amount;e.b=h.prev.b;e.rev=h.prev.rev;e.cat=h.prev.cat}if(h.lp)S.learn[h.lk]=h.lp;else delete S.learn[h.lk];save()}
+    if(!h.skip){const e=S.expenses.find(x=>x.id===h.id);if(e){RV.sum[h.b]-=e.amount;e.b=h.prev.b;e.rev=h.prev.rev;e.cat=h.prev.cat;expToLed(e)}if(h.lp)S.learn[h.lk]=h.lp;else delete S.learn[h.lk];save()}
     renderRev();
   },
   revMood(d){const e=RV.q[RV.i];e.mood=e.mood===+d.k?0:+d.k;save();renderRev()},
@@ -1872,7 +1921,8 @@ function askImport(text){
 }
 function applyImport(d){const th=S.settings.theme;S=migrate(d);S.settings.theme=th;U.ym=ymNow();save(false);render();toast('Dane wczytane — autozapis działa dalej na tym urządzeniu');syncCheck()}
 const CHG={
-  revCat(d,el){if(RV&&RV.q[RV.i]){RV.q[RV.i].cat=el.value;save()}},
+  revCat(d,el){if(RV&&RV.q[RV.i]){RV.q[RV.i].cat=el.value;expToLed(RV.q[RV.i]);save()}},
+  ledCat(d,el){const l=S.ledger.find(x=>x.id===d.id);if(!l)return;if(el.value){l.cat=el.value;l.inB=true}else l.inB=false;ledRefresh()},
   pay(d){togglePay(d.key,d.ym);done()},
   simopt(d,el){S.settings[d.k]=el.checked;done()},
   qcard(d,el){S.card.quick=el.checked;save(false)},
@@ -1890,7 +1940,8 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.dataset.tx){U.tx.q=t.value;$('#txGrid').innerHTML=txGrid(U.ym)}
+  if(t.dataset.h){U.h.q=t.value;$('#hRows').innerHTML=ledRows(U.ym)}
+  else if(t.dataset.tx){U.tx.q=t.value;$('#txGrid').innerHTML=txGrid(U.ym)}
   else if(t.dataset.q){U.q[t.dataset.q]=t.value;const h=$('#qHint');if(h&&h.classList.contains('err')){h.classList.remove('err');h.textContent='Stuknij kategorię, żeby zapisać'}}
   else if(t.dataset.input==='simx'){S.settings.avgSurplus=+t.value;_sim=null;$('#simXv').textContent=zl(+t.value);$('#simOut').innerHTML=simOut();drawCharts();
     for(const el of $$('[data-input=debtx]')){const tg=target();if(tg.type==='debt'&&tg.debt.id===el.dataset.id){el.value=t.value;$('#fx_'+el.dataset.id).innerHTML=forecastText(tg.debt,+t.value)}}}
@@ -1904,9 +1955,16 @@ document.addEventListener('toggle',e=>{const k=e.target.dataset?.open;if(k)e.tar
 $('#imp').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;const text=await f.text();
   if(/^\s*\{/.test(text)){askImport(text);return}
-  const r=importRevolut(text);
-  if(!r){toast('Nie rozpoznaję tego pliku. Potrzebny jest wyciąg CSV z Revoluta albo plik z danymi tej aplikacji.');return}
-  save();render();importSummary(r);
+  if(parseCSV(text).length<2){toast('Nie rozpoznaję tego pliku. Potrzebny jest wyciąg CSV z banku albo plik z danymi tej aplikacji.');return}
+  const banks=ledBanks();
+  sheet({title:'Z którego konta jest ten wyciąg?',desc:'Każda operacja trafi do Historii z nazwą tego konta.',submit:'Importuj',fields:[
+    {k:'bank',label:'Bank / konto',type:'select',opts:[...banks.map(b=>[b,b]),['','inne — wpisz obok']],value:banks.includes(S.settings.lastBank)?S.settings.lastBank:banks[0]||''},
+    {k:'bankNew',label:'Nowy bank / konto',ph:'np. Revolut wspólne',showIf:'bank='}],
+    onSubmit(v){
+      const bank=(v.bank||v.bankNew||'').trim();if(!bank){toast('Wybierz albo wpisz konto');return false}
+      const r=importRevolut(text,bank);if(!r){toast('Nie rozpoznaję kolumn tego pliku — potrzebny jest wyciąg CSV z Revoluta');return false}
+      S.settings.lastBank=bank;$('#sheet').close();save();render();setTimeout(()=>importSummary(r),0);return false;
+    }});
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>render());
 addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{S=migrate(JSON.parse(e.newValue));render()}catch(x){}}
@@ -1928,7 +1986,7 @@ function classify(desc){
   const l=S.learn[mkey(desc)];if(l&&(l.cat===''||cat(l.cat)))return{cat:l.cat,b:l.b};
   for(const r of S.rules){let re;try{re=new RegExp(r.m,'i')}catch(e){continue}
     if(!re.test(desc))continue;
-    if(r.skip)return{skip:1};if(r.debt&&debt(r.debt))return{debt:r.debt};if(r.sav)return{cat:'',b:'s'};
+    if(r.skip)return{skip:1,type:r.type,other:r.other};if(r.debt&&debt(r.debt))return{debt:r.debt};if(r.sav)return{cat:'',b:'s'};
     const c=cat(r.cat)?r.cat:fallbackCat();return{cat:c,b:r.b||catB(c),fx:item(r.fx)?r.fx:undefined}}
   const c=fallbackCat();return{cat:c,b:catB(c),unk:1};
 }
@@ -1948,14 +2006,19 @@ const csvDate=s=>{s=String(s||'').trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})
 const txKey=(amt,bal,desc,date)=>bal!=null&&!isNaN(bal)?`${amt.toFixed(2)}|${bal.toFixed(2)}|${String(desc).slice(0,6).toLowerCase()}`:`${date}|${amt.toFixed(2)}|${String(desc).toLowerCase()}`;
 function syncFixed(ym){const m=M(ym),s={};for(const e of S.expenses)if(e.fx&&e.date.slice(0,7)===ym&&item(e.fx))s[e.fx]=(s[e.fx]||0)+e.amount;for(const k in s)m.fixed[k]=r2(s[k])}
 /* Wyciąg CSV z Revoluta (Type, Product, Started Date, Completed Date, Description, Amount, Fee, Currency, State, Balance). */
-function importRevolut(text){
+function expToLed(e){
+  const l=e&&e.lid&&S.ledger.find(z=>z.id===e.lid);if(!l)return;
+  l.date=e.date;l.amount=r2(-e.amount);
+  if(e.cat==='')l.type='inwest';else{if(l.type==='inwest')l.type=l.amount>0?'zwrot':'zakup';l.cat=e.cat}
+}
+function importRevolut(text,bank){
   const rows=parseCSV(text);if(rows.length<2)return null;
   const H=rows[0].map(h=>h.trim().toLowerCase());
   const col=(...ns)=>{let i=H.findIndex(h=>ns.includes(h));return i>=0?i:H.findIndex(h=>ns.some(x=>h.includes(x)))};
   const cD=col('description','opis'),cA=col('amount','kwota'),cF=col('fee','opłata'),cC=col('currency','waluta'),cS=col('state','status','stan'),cB=col('balance','saldo'),
     cT=col('completed date','data zrealizowania','data zakończenia'),cT0=col('started date','data rozpoczęcia'),cP=col('product','produkt');
   if(cD<0||cA<0||(cT<0&&cT0<0))return null;
-  const have=new Set(S.expenses.map(e=>e.k).filter(Boolean)),r={added:0,dup:0,internal:0,income:0,debts:0,other:0,unk:0,yms:new Set()};
+  const have=new Set([...S.ledger.map(l=>l.k),...S.expenses.map(e=>e.k)].filter(Boolean)),r={rows:0,added:0,dup:0,internal:0,income:0,debts:0,other:0,unk:0,yms:new Set()},fresh=[];
   for(const row of rows.slice(1)){
     const desc=(row[cD]||'').trim(),date=csvDate(row[cT])||csvDate(row[cT0]);let amt=csvNum(row[cA]);
     if(!desc||!date||isNaN(amt))continue;
@@ -1963,22 +2026,26 @@ function importRevolut(text){
     if(cC>=0&&row[cC]&&row[cC].trim().toUpperCase()!=='PLN'){r.other++;continue}
     if(cF>=0){const f=csvNum(row[cF]);if(f>0)amt-=f}
     if(cP>=0&&/sav|oszcz|depos|pocket|vault|sejf/i.test(row[cP]||'')){r.internal++;continue}
-    const c=classify(desc);
-    if(c.skip){r.internal++;continue}
-    if(c.debt){const d=debt(c.debt),ym=date.slice(0,7);if(amt<0&&d.balance>0&&!rataEv(d.id,ym)){addDebtEvent(d,r2(-amt),'rata',date,ym);r.debts++}continue}
-    if(amt>0&&(c.unk||c.cat==='')){r.income++;continue}
     const k=txKey(amt,cB>=0?csvNum(row[cB]):NaN,desc,date);
     if(have.has(k)){r.dup++;continue}
-    const e={id:uid(),ts:Date.now()+r.added,date,amount:r2(-amt),cat:c.cat,b:c.b,note:desc,src:'rev',k,rev:false};if(c.fx)e.fx=c.fx;
-    S.expenses.push(e);have.add(k);r.added++;if(c.unk)r.unk++;r.yms.add(date.slice(0,7));
+    const c=classify(desc),l={id:'l'+uid(),date,bank:bank||'Revolut',amount:r2(amt),title:desc,note:'',type:'zakup',cat:'',other:'',k,inB:false};
+    if(c.skip){l.type=c.type||'wewn';l.other=c.other||'';r.internal++}
+    else if(c.debt){const d=debt(c.debt),ym=date.slice(0,7);l.type='dlug';l.other=d.name;if(amt<0&&d.balance>0&&!rataEv(d.id,ym)){addDebtEvent(d,r2(-amt),'rata',date,ym);r.debts++}}
+    else if(c.cat===''){l.type=amt<0?'inwest':'wplyw';l.inB=amt<0;if(amt>0)r.income++}
+    else if(amt>0&&c.unk){l.type='wplyw';r.income++}
+    else{l.type=amt>0?'zwrot':'zakup';l.cat=c.cat;l.inB=true;if(c.fx)l.fx=c.fx;l._b=c.b;r.added++;if(c.unk)r.unk++;r.yms.add(date.slice(0,7))}
+    S.ledger.push(l);have.add(k);fresh.push(l);r.rows++;
   }
+  ledSyncAll(S);
+  for(const l of fresh){const b=l._b;delete l._b;const e=l.exp&&S.expenses.find(z=>z.id===l.exp);if(e&&LBUD.includes(l.type)){e.rev=false;if(b)e.b=b}}
   for(const ym of r.yms)syncFixed(ym);
+  if(bank&&!S.banks.includes(bank))S.banks.push(bank);
   return r;
 }
 function importSummary(r){
-  const L=[[r.added,'nowych transakcji'],[r.dup,'duplikatów pominiętych'],[r.internal,'przelewów własnych i oszczędności pominiętych'],[r.income,'wpływów pominiętych'],[r.debts,'rat oznaczonych jako zapłacone'],[r.other,'w innej walucie pominiętych'],[r.unk,'bez dopasowanej reguły (trafiły do kategorii domyślnej)']];
-  sheet({title:'Wyciąg zaimportowany',desc:L.filter(x=>x[0]).map(x=>`<strong>${x[0]}</strong> ${x[1]}`).join('<br>')||'Plik nie zawierał nowych transakcji.',
-    submit:r.added?'Przejrzyj teraz':'OK',onSubmit(){$('#sheet').close();if(r.added)setTimeout(ACT.review,0);return false}});
+  const L=[[r.rows,'operacji dodanych do Historii'],[r.added,'z nich to wydatki zaksięgowane w budżecie'],[r.internal,'przelewów własnych i przeniesień (poza budżetem)'],[r.income,'wpływów'],[r.debts,'rat oznaczonych jako zapłacone'],[r.dup,'duplikatów pominiętych'],[r.other,'w innej walucie pominiętych'],[r.unk,'bez dopasowanej reguły (kategoria domyślna)']];
+  sheet({title:'Wyciąg zaimportowany',desc:L.filter(x=>x[0]).map(x=>`<strong>${x[0]}</strong> ${x[1]}`).join('<br>')||'Plik nie zawierał nowych operacji.',
+    submit:r.added?'Przejrzyj wydatki':'OK',onSubmit(){$('#sheet').close();if(r.added)setTimeout(ACT.review,0);return false}});
 }
 /* Raty z automatyczną płatnością odhaczają się same po terminie. */
 function autoPay(){
@@ -2117,6 +2184,67 @@ function vTransakcje(){
   ${s==='lista'?vTxLista(ym):s==='wnioski'?vTxWnioski(ym):vTxSum(ym)}`;
 }
 
+const ledBanks=()=>[...new Set([...S.banks,...S.ledger.map(l=>l.bank)].filter(Boolean))];
+const LF=[['all','Wszystko'],['exp','Wydatki'],['inc','Wpływy'],['own','Własne konta'],['debt','Długi i oszczędności'],['q','Do wyjaśnienia']];
+const ledIn=(l,f)=>f==='all'||(f==='exp'&&LBUD.includes(l.type))||(f==='inc'&&l.type==='wplyw')||(f==='own'&&['wlasny','wewn','wplywwl'].includes(l.type))||(f==='debt'&&['dlug','inwest'].includes(l.type))||(f==='q'&&l.q);
+function ledList(ym){
+  const q=U.h.q.trim().toLowerCase(),f=U.h.f;
+  let l=q?S.ledger.filter(x=>[x.title,x.note,x.other,x.bank,cat(x.cat)?.name,LT[x.type]].some(v=>(v||'').toLowerCase().includes(q))):f==='q'?S.ledger:S.ledger.filter(x=>x.date.slice(0,7)===ym);
+  l=l.filter(x=>ledIn(x,f)&&(!U.h.bank||x.bank===U.h.bank));
+  return l.sort((a,b)=>b.date.localeCompare(a.date)||(a.id<b.id?1:-1));
+}
+function ledRows(ym){
+  const l=ledList(ym),MAX=300,inn=sum(l.filter(x=>x.amount>0),x=>x.amount),out=sum(l.filter(x=>x.amount<0),x=>x.amount),bud=sum(l.filter(x=>x.exp&&LBUD.includes(x.type)),x=>-x.amount);
+  const todo=l.filter(x=>LBUD.includes(x.type)&&!x.inB&&cat(x.cat)).length;
+  const opts=id=>`<option value="">— poza budżetem</option>${S.categories.map(c=>`<option value="${c.id}" ${c.id===id?'selected':''}>${esc(c.name)}</option>`).join('')}`;
+  return`<div class="hsum">${l.length} ${plural(l.length,'operacja','operacje','operacji')} · wpływy <strong>${zl(inn)}</strong> · obciążenia <strong>${zl(-out)}</strong> · w budżecie <strong>${zl(bud)}</strong></div>
+  ${todo?`<div class="banner" style="margin-bottom:10px"><div><b>${todo} ${plural(todo,'wydatek','wydatki','wydatków')} poza budżetem</b>Mają kategorię, ale nie liczą się jeszcze do budżetu — żeby nie zdublować tego, co wpisałaś ręcznie.</div><button class="btn primary sm" data-act="ledBulk">Zaksięguj wszystkie</button></div>`:''}
+  <section class="card" style="padding-top:8px;padding-bottom:8px">${l.slice(0,MAX).map(x=>{
+    const bud=LBUD.includes(x.type),c=cat(x.cat),cls=x.amount>0?'r-in':['wlasny','wewn','wplywwl'].includes(x.type)?'r-mv':'';
+    return`<div class="hrow ${cls} ${x.q?'q':''}"><button class="hmain" data-act="ledEdit" data-id="${x.id}">
+      <span class="hd">${+x.date.slice(8)}<small>${MIES_S[+x.date.slice(5,7)-1]}</small></span>
+      <span class="ht"><b>${esc(x.title||LT[x.type])}</b><small>${esc(x.bank||'—')} · ${LT[x.type]||'?'}${x.other?' → '+esc(x.other):''}</small>${x.note?`<small class="hn">„${esc(x.note)}”</small>`:''}</span></button>
+      <span class="hc">${bud?`<select data-change="ledCat" data-id="${x.id}" aria-label="Kategoria: ${esc(x.title)}">${opts(x.inB?x.cat:'')}</select>`:''}</span>
+      <span class="ha num">${x.amount>0?'+':''}${zl(x.amount)}<small>${bud?(x.inB&&c?esc(c.name):'poza budżetem'):x.q?'do wyjaśnienia':''}</small></span></div>`}).join('')||`<div class="empty" style="padding:14px 0">${S.ledger.length?'Brak operacji dla tego widoku.':'Historia jest pusta. Zaimportuj wyciąg CSV z banku albo dodaj operację ręcznie.'}</div>`}
+  ${l.length>MAX?`<div class="empty" style="padding:12px 0">Pokazuję ${MAX} z ${l.length}. Zawęź wyszukiwanie lub filtr.</div>`:''}</section>`;
+}
+function vHistoria(){
+  const ym=U.ym,banks=ledBanks();
+  return`<div class="txbar"><label class="search">${ico('search',20)}<input id="hQ" data-h="q" placeholder="Szukaj: tytuł, notatka, bank, kategoria" autocomplete="off" aria-label="Szukaj w historii" value="${esc(U.h.q)}"></label>
+    <button class="btn primary" data-act="ledAdd" aria-label="Dodaj operację">${ico('plus',20)}</button></div>
+  <div class="fchips">${LF.map(([k,l])=>`<button class="fchip" data-act="ledF" data-f="${k}" aria-pressed="${U.h.f===k}">${l}${k==='q'&&S.ledger.some(x=>x.q)?` (${S.ledger.filter(x=>x.q).length})`:''}</button>`).join('')}</div>
+  ${banks.length>1?`<div class="fchips"><button class="fchip" data-act="ledBank" data-b="" aria-pressed="${!U.h.bank}">Wszystkie banki</button>${banks.map(b=>`<button class="fchip" data-act="ledBank" data-b="${esc(b)}" aria-pressed="${U.h.bank===b}">${esc(b)}</button>`).join('')}</div>`:''}
+  <div id="hRows">${ledRows(ym)}</div>
+  <div class="note">Historia pokazuje każdą operację z banku: zakupy, przelewy na własne konta, przeniesienia, raty i wpływy. Stuknij wiersz, żeby zmienić bank, rodzaj, kategorię, kwotę, tytuł lub notatkę. Do budżetu liczą się tylko wydatki z wybraną kategorią.</div>
+  <div class="btns"><button class="btn sm" data-act="import">Importuj wyciąg (CSV)</button><button class="btn sm ghost" data-act="ledAdd">+ Dodaj operację ręcznie</button></div>`;
+}
+function ledRefresh(){ledSyncAll(S);save();const el=$('#hRows');if(el&&U.tab==='historia')el.innerHTML=ledRows(U.ym);else render()}
+function ledForm(l){
+  const n=!l,banks=ledBanks(),x=l||{date:U.ym===ymNow()?today():U.ym+'-01',bank:U.h.bank||S.settings.lastBank||banks[0]||'',type:'zakup',cat:'',amount:'',title:'',note:'',other:'',inB:true};
+  sheet({title:n?'Nowa operacja':'Operacja',fields:[
+    {k:'title',label:'Tytuł / sprzedawca',value:x.title,req:1,auto:n},
+    {k:'amount',label:'Kwota',type:'amount',value:x.amount===''?'':Math.abs(x.amount),req:1,min:0,half:1},
+    {k:'dir',label:'Kierunek',type:'select',opts:[['-','obciążenie (wyszło z konta)'],['+','wpływ (weszło na konto)']],value:x.amount>0?'+':'-',half:1},
+    {k:'date',label:'Data',type:'date',value:x.date,req:1,half:1},
+    {k:'bank',label:'Bank / konto',type:'select',opts:[...banks.map(b=>[b,b]),['','inne — wpisz obok']],value:banks.includes(x.bank)?x.bank:'',half:1},
+    {k:'bankNew',label:'Nowy bank / konto',value:banks.includes(x.bank)?'':x.bank,ph:'np. PKO, Millennium',showIf:'bank='},
+    {k:'type',label:'Rodzaj operacji',type:'select',opts:Object.entries(LT),value:x.type},
+    {k:'cat',label:'Kategoria budżetu',type:'select',opts:[['','— brak / poza budżetem'],...catOpts()],value:x.cat||'',hint:'Liczy się dla zakupów, przelewów do osób i firm, gotówki, opłat i zwrotów.'},
+    {k:'inB',label:'Licz w budżecie',type:'check',value:n?true:!!x.inB},
+    {k:'other',label:'Druga strona / konto docelowe',value:x.other,ph:'np. PKO — konto osobiste'},
+    {k:'note',label:'Tytuł przelewu / notatka',type:'area',value:x.note},
+    {k:'q',label:'Do wyjaśnienia',type:'check',value:!!x.q}],
+    onSubmit(v){
+      const bank=(v.bank||v.bankNew||'').trim();if(!bank){toast('Wybierz albo wpisz bank');return false}
+      if(!S.banks.includes(bank))S.banks.push(bank);S.settings.lastBank=bank;
+      const o={date:v.date,bank,type:v.type,cat:v.cat,amount:r2((v.dir==='+'?1:-1)*v.amount),title:v.title,note:v.note,other:v.other,inB:v.inB&&(v.type==='inwest'||(LBUD.includes(v.type)&&!!v.cat)),q:v.q};
+      if(l)Object.assign(l,o);else S.ledger.push(Object.assign({id:'l'+uid()},o));
+      if(l&&l.exp&&l.title){const e=S.expenses.find(z=>z.id===l.exp);if(e&&o.cat)S.learn[mkey(l.title)]={cat:o.cat,b:e.b||catB(o.cat)}}
+      ledSyncAll(S);
+    },
+    onDelete:l?()=>{S.ledger=S.ledger.filter(z=>z!==l);S.expenses=S.expenses.filter(e=>e.lid!==l.id);done();toast('Usunięto operację',{label:'Cofnij',fn(){S.ledger.push(l);ledSyncAll(S);done()}})}:null});
+}
+
 /* ---------- przegląd tygodnia (swipe) ---------- */
 let RV=null;
 const revQueue=()=>S.expenses.filter(e=>e.src&&!e.rev).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
@@ -2149,11 +2277,11 @@ function revAssign(b){
   if(c){c.style.transition='transform .2s ease-in,opacity .2s';c.style.transform=b==='n'?'translate(120%,0) rotate(14deg)':b==='w'?'translate(-120%,0) rotate(-14deg)':'translate(0,120%)';c.style.opacity='0'}
   setTimeout(()=>{RV.busy=false;RV.hist.push({id:e.id,b,prev:{b:e.b,rev:e.rev,cat:e.cat},lk:mkey(e.note),lp:S.learn[mkey(e.note)]});
     e.b=b;e.rev=true;if(b==='s')e.cat='';else if(!e.cat)e.cat=fallbackCat();
-    if(e.note)S.learn[mkey(e.note)]={cat:e.cat,b};RV.sum[b]+=e.amount;RV.i++;save();renderRev()},matchMedia('(prefers-reduced-motion:reduce)').matches?0:190);
+    if(e.note)S.learn[mkey(e.note)]={cat:e.cat,b};expToLed(e);RV.sum[b]+=e.amount;RV.i++;save();renderRev()},matchMedia('(prefers-reduced-motion:reduce)').matches?0:190);
 }
 
 /* ---------- render ---------- */
-const VIEWS={start:vStart,transakcje:vTransakcje,budzet:vBudzet,dlugi:vDlugi,cele:vCele,ustawienia:vUstawienia};
+const VIEWS={start:vStart,transakcje:vTransakcje,historia:vHistoria,budzet:vBudzet,dlugi:vDlugi,cele:vCele,ustawienia:vUstawienia};
 function applyTheme(){
   const t=S.settings.theme,dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme=dark?'dark':'light';

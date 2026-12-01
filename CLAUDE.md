@@ -11,7 +11,7 @@
 
 Cała aplikacja to `index.html` (CSS i JS w środku), bez builda i bez zależności.
 
-- Stan: obiekt `S` — `settings`, `debts`, `categories`, `items` (pozycje budżetu: `fix` / `var` / `res`), `expenses`, `months[RRRR-MM]` (`extras`, `fixed`, `paid`, `inc`), `debtEvents`, `goalEvents`, `reservePays`, `goals`, `card`, `cardPays`, `sync`, `rules`, `learn`, `dismissed`.
+- Stan: obiekt `S` — `settings`, `debts`, `categories`, `items` (pozycje budżetu: `fix` / `var` / `res`), `expenses`, `months[RRRR-MM]` (`extras`, `fixed`, `paid`, `inc`), `debtEvents`, `goalEvents`, `reservePays`, `goals`, `card`, `cardPays`, `sync`, `rules`, `learn`, `dismissed`, `ledger`, `banks`.
 - Widoki to funkcje zwracające HTML (`vStart`, `vBudzet`, …); akcje w `ACT` / `CHG` przez `data-act` / `data-change`; formularze przez `sheet()`.
 - Teksty po polsku, krótkie, w 2. osobie. Kwoty zawsze przez `zl()` / `fmt()`.
 
@@ -26,6 +26,15 @@ Zakładka „Transakcje” (`vTransakcje`: Podsumowanie / Lista / Wnioski); Usta
 - Plan podziału: `settings.split` (procenty n/w/s), liczony od faktycznego dochodu miesiąca w `monthStats()`.
 - Dług z `auto:true` i dniem płatności odhacza ratę sam po terminie (`autoPay()`, po pierwszej synchronizacji; id `auto-<dług>-<RRRR-MM>`).
 - Reguły z nazwiskami i nazwami kont użytkowniczki to dane prywatne: wysyłaj je paczką (`set` na `rules`), nigdy w `defaults()`.
+
+## Historia operacji
+
+Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger` — każdą operację z banku, także przelewy własne, przeniesienia, raty i wpływy.
+
+- Wiersz: `id`, `date`, `bank` (nazwa konta, lista w `S.banks`), `amount` ze znakiem (minus = obciążenie), `title`, `note`, `type` (klucze `LT`), `cat`, `other` (druga strona), `inB` (liczy się w budżecie), `q` (do wyjaśnienia), `k` (klucz duplikatu), `fx`, `exp`.
+- **Źródłem prawdy jest wiersz historii.** `ledSyncAll()` (wołane z `migrate()` i po każdej edycji) tworzy, aktualizuje lub usuwa powiązany wpis w `S.expenses` (`id` = `x` + id wiersza, pole `lid`) dla wierszy z `inB` i rodzajem z `LBUD` (zakup, przelew, gotówka, opłata, zwrot) albo `inwest`. Zmiana wydatka z innego miejsca wraca do wiersza przez `expToLed()`.
+- Import CSV dodaje do historii wszystkie operacje wyciągu (pyta o konto), a wydatki od razu księguje i wysyła do przeglądu.
+- Paczką dodawaj wiersze przez `upsert` na `ledger` ze stałymi `id`. Powiązanych wydatków nie wysyłaj — powstaną same. Dla okresów, w których użytkowniczka mogła już wpisać wydatki ręcznie, ustaw `inB:false` (sama je zaksięguje przyciskiem w Historii).
 
 ## Karta kredytowa
 
