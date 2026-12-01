@@ -709,6 +709,7 @@ const perDate=(ym,day)=>{const m=day>=PD()?ym:ymAdd(ym,1);return`${m}-${pad(Math
 const perStart=ym=>`${ym}-${pad(PD())}`;
 const perEnd=ym=>PD()===1?`${ym}-${pad(daysIn(ym))}`:`${ymAdd(ym,1)}-${pad(PD()-1)}`;
 const dayNum=d=>Math.round(Date.parse(d+'T12:00:00Z')/864e5);
+const addDays=(d,n)=>iso(new Date(Date.parse(d+'T12:00:00')+n*864e5)); /* data przesunięta o n dni, bez przeskoku o strefę czasową */
 const perDays=ym=>dayNum(perEnd(ym))-dayNum(perStart(ym))+1;
 const perLabel=ym=>PD()===1?ymLabel(ym):`${PD()} ${MIES_S[+ym.slice(5)-1]} – ${PD()-1} ${MIES_S[+ymAdd(ym,1).slice(5)-1]}`;
 const ymAdd=(ym,n)=>{let[y,m]=ym.split('-').map(Number);m+=n-1;y+=Math.floor(m/12);m=(m%12+12)%12+1;return`${y}-${pad(m)}`};
@@ -1866,7 +1867,7 @@ function drawCharts(){
     }else if(k==='pace'){
       const ym=U.ym,b=budget(ym),dim=perDays(ym),cur=ym===ymNow(),s0=dayNum(perStart(ym)),td=ym<ymNow()?dim:cur?dayNum(today())-s0+1:0;
       const per=Array(dim+2).fill(0);for(const e of S.expenses)if(perOf(e.date)===ym&&e.cat&&!e.fx)per[clamp(dayNum(e.date)-s0+1,1,dim)]+=e.amount;
-      let acc=0;const pts=[];for(let d=1;d<=dim;d++){acc+=per[d];const dt=iso(new Date((s0+d-1)*864e5));pts.push({label:String(+dt.slice(8)),tip:dLabel(dt),v:d<=td?r2(acc):null,mark:d===td&&cur,now:1})}
+      let acc=0;const pts=[];for(let d=1;d<=dim;d++){acc+=per[d];const dt=addDays(perStart(ym),d-1);pts.push({label:String(+dt.slice(8)),tip:dLabel(dt),v:d<=td?r2(acc):null,mark:d===td&&cur,now:1})}
       drawLine(el,pts,{ref:pts.map((_,i)=>b.varLimit*(i+1)/dim),refLabel:'równe tempo',h:170,label:'Tempo wydatków zmiennych w miesiącu'});
     }else if(k==='vol'){
       const id=el.dataset.cat,now=ymNow(),ms=[...Array(7)].map((_,i)=>ymAdd(now,i-6));
@@ -2008,22 +2009,26 @@ const ACT={
       {k:'unit',label:'Jednostka',value:n?.unit||'',ph:'ml, szt., kg',half:1},
       {k:'lead',label:'Ile dni wcześniej zamawiać',type:'num',value:n?.lead??5,min:0,max:60,half:1}],
       onSubmit(v){v.lead=v.lead??5;if(n)Object.assign(n,v);else S.needs.push(Object.assign({id:uid(),buys:[]},v))},
-      onDelete:n?()=>confirmSheet(`Usunąć „${esc(n.name)}”?`,'Zniknie produkt i historia jego zakupów.','Usuń',()=>{S.needs=S.needs.filter(x=>x!==n)}):null,
-      extra:n&&n.buys.length?`<div class="h" style="margin:16px 0 4px">Zakupy</div>${[...n.buys].sort((a,b)=>b.date.localeCompare(a.date)).map(b=>`<div class="kv"><span>${dLabel(b.date)} ${b.date.slice(0,4)} · ${fmt(+b.qty||0)} ${esc(n.unit||'')}${b.end?` · do ${dLabel(b.end)}`:' · w użyciu'}</span><span class="am num">${zl(+b.price||0)}</span></div>`).join('')}`:''});
+      onDelete:n?()=>confirmSheet(`Usunąć „${esc(n.name)}”?`,'Zniknie produkt i historia jego otwarć.','Usuń',()=>{S.needs=S.needs.filter(x=>x!==n)}):null,
+      extra:n&&n.buys.length?`<div class="h" style="margin:16px 0 4px">Otwarcia</div>${[...n.buys].sort((a,b)=>b.date.localeCompare(a.date)).map(b=>`<div class="kv"><span>${dLabel(b.date)} ${b.date.slice(0,4)}${+b.qty?` · ${fmt(+b.qty)} ${esc(n.unit||'')}`:''}</span><span class="am num" style="display:flex;align-items:center;gap:2px">${b.end?`${dayNum(b.end)-dayNum(b.date)} dni`:'w użyciu'}<button type="button" class="ib" data-act="needBuyDel" data-id="${n.id}" data-b="${b.id}" aria-label="Usuń wpis">${ico('x',16)}</button></span></div>`).join('')}`:''});
   },
   needBuy(d){
-    const n=S.needs.find(x=>x.id===d.id);if(!n)return;const last=[...n.buys].sort((a,b)=>b.date.localeCompare(a.date))[0];
-    sheet({title:`Zakup — ${esc(n.name)}`,submit:'Zapisz zakup',fields:[
-      {k:'qty',label:'Ilość',type:'amount',suf:esc(n.unit||' '),value:last?.qty??'',req:1,min:0,half:1,auto:1},
-      {k:'price',label:'Cena',type:'amount',value:last?.price??'',req:1,min:0,half:1},
-      {k:'date',label:'Data zakupu',type:'date',value:today(),req:1}],
-      onSubmit(v){n.buys.push(Object.assign({id:uid(),end:''},v))}});
+    const n=S.needs.find(x=>x.id===d.id);if(!n)return;const last=[...n.buys].sort((a,b)=>b.date.localeCompare(a.date))[0],o=n.buys.filter(b=>!b.end).sort((a,b)=>b.date.localeCompare(a.date))[0];
+    sheet({title:`Otworzyłam — ${esc(n.name)}`,desc:o?`Poprzednie opakowanie (w użyciu od ${dLabel(o.date)}) oznaczę jako skończone tego dnia.`:'',submit:'Zapisz',fields:[
+      {k:'date',label:'Kiedy otworzyłam',type:'date',value:today(),req:1,half:1},
+      {k:'qty',label:'Wielkość opakowania',type:'amount',suf:esc(n.unit||' '),value:last?.qty??'',min:0,half:1,ph:'opcjonalnie'}],
+      onSubmit(v){
+        if(o&&v.date<o.date){toast('Data musi być późniejsza niż poprzednie otwarcie');return false}
+        if(o){if(v.date>o.date)o.end=v.date;else n.buys=n.buys.filter(b=>b!==o)}
+        n.buys.push({id:uid(),date:v.date,qty:v.qty??'',end:''});
+      }});
   },
   needEnd(d){
     const n=S.needs.find(x=>x.id===d.id);if(!n)return;const o=n.buys.filter(b=>!b.end).sort((a,b)=>a.date.localeCompare(b.date))[0];if(!o)return;
-    sheet({title:`Skończył się — ${esc(n.name)}`,desc:`Zakup z ${dLabel(o.date)}. Z tej daty policzę, na ile starcza opakowanie.`,fields:[{k:'end',label:'Kiedy się skończył',type:'date',value:today(),req:1}],
-      onSubmit(v){if(v.end<=o.date){toast('Data musi być późniejsza niż zakup');return false}o.end=v.end}});
+    sheet({title:`Skończył się — ${esc(n.name)}`,desc:`W użyciu od ${dLabel(o.date)}. Z tych dat policzę, na ile starcza opakowanie.`,fields:[{k:'end',label:'Kiedy się skończył',type:'date',value:today(),req:1}],
+      onSubmit(v){if(v.end<=o.date){toast('Data musi być późniejsza niż otwarcie');return false}o.end=v.end}});
   },
+  needBuyDel(d){const n=S.needs.find(x=>x.id===d.id);if(!n)return;n.buys=n.buys.filter(b=>b.id!==d.b);$('#sheet').close();done()},
   hSeg(d){U.h.seg=d.s;U.h.plan='';render()},
   planOpen(d){U.h.seg='plany';U.h.plan=d.id||'';render();scrollTo(0,0)},
   planEdit(d){
@@ -2865,15 +2870,14 @@ function ledForm(l){
     {k:'ins',label:'Rozliczam w ubezpieczeniu',type:'select',opts:[['','nie'],['p','tak — czekam na zwrot'],['d','tak — rozliczone']],value:l.ins?(l.ins.done?'d':'p'):'',half:1,hint:'Do czasu zwrotu wydatek jest zawieszony; po rozliczeniu liczy się tylko to, czego nie odzyskałaś.'},
     {k:'insBack',label:'Odzyskano',type:'amount',value:l.ins?.back??'',min:0,half:1,showIf:'ins=d'},
     {k:'paid',label:'Zapłacono z',type:'select',opts:[['','konto (jak na wyciągu)'],...S.offForms.map(x=>[x,x])],value:l.paid||'',hint:'Gotówka lub voucher — operacja pojawi się też w widgecie „Poza obiegiem” w Budżecie.'},
-    ...(S.needs.length&&l.amount<0?[{k:'need',label:'To zakup z Potrzeb',type:'select',opts:[['','— nie'],...S.needs.map(n=>[n.id,n.name])],value:l.need||'',hint:'Zakup zapisze się przy produkcie w Potrzebach — bez wpisywania drugi raz.'}]:[]),
+    ...(S.needs.length&&l.amount<0?[{k:'need',label:'To zakup z Potrzeb',type:'select',opts:[['','— nie'],...S.needs.map(n=>[n.id,n.name])],value:l.need||'',hint:'Zapamiętam cenę opakowania przy tym produkcie — w Potrzebach zaznaczasz tylko otwarcie.'}]:[]),
     {k:'other',label:'Druga strona / konto docelowe',value:l.other},
     {k:'q',label:'Wymaga weryfikacji',type:'check',value:!!l.q}],
     onSubmit(v){
       const pd=l.debt||'',pk=l.dkind||'nadplata';if(v.paid)l.paid=v.paid;else delete l.paid;
       if(v.need!==undefined){
-        const nd=S.needs.find(n=>n.id===v.need);for(const n of S.needs)if(n!==nd)n.buys=n.buys.filter(b=>b.lid!==l.id);
-        if(nd){const b=nd.buys.find(b=>b.lid===l.id),last=[...nd.buys].sort((a,c)=>c.date.localeCompare(a.date))[0];
-          if(b){b.price=r2(-l.amount);b.date=l.date}else nd.buys.push({id:uid(),lid:l.id,qty:last?.qty??1,price:r2(-l.amount),date:l.date,end:''});l.need=nd.id}else delete l.need;
+        const nd=S.needs.find(n=>n.id===v.need);for(const n of S.needs)n.buys=n.buys.filter(b=>b.lid!==l.id);
+        if(nd){nd.price=r2(-l.amount);nd.priceDate=l.date;l.need=nd.id}else delete l.need;
       }
       l.type=v.type;l.cat=v.cat;l.other=v.other;l.q=v.q;
       if(v.fx&&item(v.fx)){l.fx=v.fx;if(!l.cat)l.cat=item(v.fx).cat;if(!LBUD.includes(l.type))l.type='oplata';l.inB=true}else{delete l.fx;l.inB=!!v.inB&&(l.type==='inwest'||(LBUD.includes(l.type)&&!!l.cat))}
@@ -3155,31 +3159,33 @@ function vTxUbezp(){
 }
 
 /* ---------- potrzeby: zużycie produktów i podpowiedzi zakupów ---------- */
+/* Potrzeby śledzą zużycie, nie zakupy: „Otworzyłam” zaczyna opakowanie, „Skończył się” je zamyka.
+   Zakup i cena żyją w Historii (opcjonalnie n.price z operacji oznaczonej „To zakup z Potrzeb”). */
 function needStat(n){
-  const done=n.buys.filter(b=>b.end&&b.end>b.date),days=sum(done,b=>dayNum(b.end)-dayNum(b.date)),qty=sum(done,b=>+b.qty||0),cost=sum(done,b=>+b.price||0);
-  const perDay=days>0&&qty>0?qty/days:null,costM=days>0?cost/days*30.44:null,open=n.buys.filter(b=>!b.end).sort((a,b)=>b.date.localeCompare(a.date))[0]||null;
-  let endEst=null,left=null;if(open&&perDay&&open.qty>0){endEst=iso(new Date((dayNum(open.date)+Math.round(open.qty/perDay))*864e5));left=dayNum(endEst)-dayNum(today())}
-  const lastB=[...n.buys].sort((a,b)=>b.date.localeCompare(a.date))[0]||null;
-  return{costM,perDay,open,endEst,left,n:done.length,lastPrice:lastB?+lastB.price||0:0};
+  const done=n.buys.filter(b=>b.end&&b.end>b.date),days=sum(done,b=>dayNum(b.end)-dayNum(b.date)),qty=sum(done,b=>+b.qty||0);
+  const avgDays=done.length?days/done.length:null,perDay=days>0&&qty>0?qty/days:null,open=n.buys.filter(b=>!b.end).sort((a,b)=>b.date.localeCompare(a.date))[0]||null;
+  let endEst=null,left=null;
+  if(open){const d=perDay&&open.qty>0?open.qty/perDay:avgDays;if(d){endEst=addDays(open.date,Math.round(d));left=dayNum(endEst)-dayNum(today())}}
+  const lastP=[...n.buys].filter(b=>+b.price>0).sort((a,b)=>b.date.localeCompare(a.date))[0],price=+n.price||(lastP?+lastP.price:0);
+  return{costM:price>0&&avgDays?price/avgDays*30.44:null,perDay,avgDays,open,endEst,left,n:done.length,lastPrice:price};
 }
 function vPotrzeby(){
   const groups=[...new Set(S.needs.map(n=>n.group||'Inne'))].sort(),tot=sum(S.needs,n=>needStat(n).costM||0);
   const up=S.needs.map(n=>({n,s:needStat(n)})).filter(x=>x.s.endEst).sort((a,b)=>a.s.endEst.localeCompare(b.s.endEst));
-  const byM={};for(const x of up){const m=x.s.endEst.slice(0,7);byM[m]=(byM[m]||0)+x.s.lastPrice}
   return`<div class="cols"><div class="col">
-    <section class="card"><div class="h">Potrzeby — średnio miesięcznie</div><div class="big">${fmt(tot,0)}<small> zł</small></div>
-      ${groups.map(g=>`<div class="kv"><span>${esc(g)}</span><span class="am num">${zl(sum(S.needs.filter(n=>(n.group||'Inne')===g),n=>needStat(n).costM||0),0)}</span></div>`).join('')}
-      <div class="note">Dla każdego produktu wpisujesz zakup (ilość, cena, data) i dzień, w którym się skończył. Po pierwszym pełnym cyklu znam średni koszt miesięczny i wiem, kiedy skończy się następne opakowanie.</div>
+    <section class="card"><div class="h"><span>Co się niedługo skończy</span><small>${S.needs.length} ${plural(S.needs.length,'produkt','produkty','produktów')}</small></div>
+      ${up.length?up.map(({n,s})=>`<div class="kv"><span>${esc(n.name)} <small>· ${esc(n.group||'Inne')}</small></span><span class="am num" ${s.left<=(n.lead||5)?'style="color:var(--warn)"':''}>${s.left<0?`${-s.left} ${plural(s.left,'dzień','dni','dni')} temu`:s.left===0?'dziś':`za ${s.left} ${plural(s.left,'dzień','dni','dni')}`}<small style="display:block">${dLabel(s.endEst)}</small></span></div>`).join('')
+        :'<div class="empty">Po pierwszym pełnym cyklu — „Otworzyłam”, potem „Skończył się” — pokażę, na ile starcza opakowanie i kiedy skończy się następne.</div>'}
+      ${tot>0?`<div class="kv total"><span>Średni koszt miesięcznie <small>· z cen w Historii</small></span><span class="am num">${zl(tot,0)}</span></div>`:''}
+      <div class="note">Zaznaczasz tylko, kiedy otwierasz opakowanie i kiedy się kończy. Zakupów tu nie wpisujesz — są w Historii, więc nic się nie dubluje.</div>
       <div class="btns"><button class="btn primary" data-act="needEdit">+ Dodaj produkt</button></div></section>
-    ${up.length?`<section class="card"><div class="h">Plan zakupów</div>${Object.keys(byM).sort().map(m=>`<div class="kv"><span style="text-transform:capitalize">${ymLabel(m)}</span><span class="am num">ok. ${zl(byM[m],0)}</span></div>`).join('')}
-      <div class="meta">Tak rozkładają się kolejne zakupy, jeśli będziesz kupować dopiero wtedy, gdy coś się kończy.</div></section>`:''}
   </div><div class="col">${groups.map(g=>`<section class="card" style="padding-bottom:10px"><div class="h">${esc(g)}</div>
     ${S.needs.filter(n=>(n.group||'Inne')===g).map(n=>{const s=needStat(n),warn=s.left!=null&&s.left<=(n.lead||5);
       return`<div class="need ${warn?'warn':''}"><button class="rt" data-act="needEdit" data-id="${n.id}"><b>${esc(n.name)}</b>
-        <small>${s.costM!=null?`ok. ${zl(s.costM,0)}/msc`:'brak pełnego cyklu'}${s.open?` · w użyciu od ${dLabel(s.open.date)}${s.open.qty?` (${fmt(+s.open.qty)} ${esc(n.unit||'')})`:''}`:' · nic w użyciu'}</small>
-        <small ${warn?'style="color:var(--warn);font-weight:700"':''}>${s.open?(s.left!=null?(s.left<0?`powinien się już skończyć (${-s.left} dni temu)`:`starczy na ok. ${s.left} ${plural(s.left,'dzień','dni','dni')} — do ${dLabel(s.endEst)}`):'oznacz, kiedy się skończy, a policzę zużycie'):'dodaj zakup'}</small></button>
-        <span class="nb">${s.open?`<button class="btn sm" data-act="needEnd" data-id="${n.id}">Skończył się</button>`:''}<button class="btn sm ghost" data-act="needBuy" data-id="${n.id}">Kupiłam</button></span></div>`}).join('')}</section>`).join('')
-    ||'<section class="card"><div class="empty">Zacznij od rzeczy, które kupujesz regularnie: chemia, kosmetyki, karma. Grupa (np. Chemia) → produkt (np. płyn do naczyń) → zakup.</div></section>'}</div></div>`;
+        <small>${s.avgDays?`starcza na ok. ${Math.round(s.avgDays)} ${plural(Math.round(s.avgDays),'dzień','dni','dni')}`:'brak pełnego cyklu'}${s.costM?` · ok. ${zl(s.costM,0)}/msc`:''}${s.open?` · w użyciu od ${dLabel(s.open.date)}${s.open.qty?` (${fmt(+s.open.qty)} ${esc(n.unit||'')})`:''}`:' · nic w użyciu'}</small>
+        <small ${warn?'style="color:var(--warn);font-weight:700"':''}>${s.open?(s.left!=null?(s.left<0?`powinien się już skończyć (${-s.left} dni temu)`:`starczy na ok. ${s.left} ${plural(s.left,'dzień','dni','dni')} — do ${dLabel(s.endEst)}`):'oznacz, kiedy się skończy, a policzę, na ile starcza'):'oznacz, kiedy otworzysz opakowanie'}</small></button>
+        <span class="nb">${s.open?`<button class="btn sm" data-act="needEnd" data-id="${n.id}">Skończył się</button>`:''}<button class="btn sm ghost" data-act="needBuy" data-id="${n.id}">Otworzyłam</button></span></div>`}).join('')}</section>`).join('')
+    ||'<section class="card"><div class="empty">Zacznij od rzeczy, które zużywasz regularnie: chemia, kosmetyki, karma. Grupa (np. Chemia) → produkt (np. płyn do naczyń) → „Otworzyłam”.</div></section>'}</div></div>`;
 }
 
 /* ---------- powiadomienia ---------- */
@@ -3189,7 +3195,7 @@ function notifs(){
     if(s.left!=null&&s.left<=lead)out.push({tone:s.left<=1?'bad':'warn',t:s.left<0?`${n.name} powinien się już skończyć`:`${n.name} skończy się za ok. ${s.left} ${plural(s.left,'dzień','dni','dni')}`,d:`Zamów teraz, żeby był na czas (dostawa: ${lead} dni).`,act:'tab',tab:'potrzeby'})}
   for(const p of payments(now))if(!p.inflow&&!p.paid&&p.date){if(p.late)out.push({tone:'bad',t:`${p.name} — po terminie`,d:`${zl(p.amount)} · termin ${dLabel(p.date)}`,act:'tab',tab:'start'});else if(p.inDays!=null&&p.inDays<=3)out.push({tone:'warn',t:`${p.name} — ${p.inDays===0?'dziś':p.inDays===1?'jutro':`za ${p.inDays} dni`}`,d:zl(p.amount),act:'tab',tab:'start'})}
   const seen={};for(const l of [...S.ledger].sort((a,b)=>b.date.localeCompare(a.date))){if(!l.rec)continue;const k=mkey(l.title);if(seen[k])continue;seen[k]=1;
-    const next=iso(new Date((dayNum(l.date)+(+l.rec.days||30))*864e5)),left=dayNum(next)-dayNum(td);
+    const next=addDays(l.date,+l.rec.days||30),left=dayNum(next)-dayNum(td);
     if(left<=5)out.push({tone:left<0?'warn':'info',t:`${l.title} — regularny wydatek ${left<0?'powinien już być':left===0?'wypada dziś':`za ${left} ${plural(left,'dzień','dni','dni')}`}`,d:`ostatnio ${zl(-l.amount)} · co ${l.rec.days} dni`,act:'tab',tab:'historia'})}
   for(const a of S.accounts){const st=accStat(a);if(st.penEst>0)out.push({tone:'bad',t:`${a.name}: rosną odsetki karne`,d:`szacunek ok. ${zl(st.penEst)} — rata po terminie`,act:'tab',tab:'ustawienia'})}
   const q=S.ledger.filter(l=>l.q).length+S.quarantine.length;if(q)out.push({tone:'info',t:`${q} ${plural(q,'pozycja czeka','pozycje czekają','pozycji czeka')} na weryfikację`,d:'operacje oznaczone na bursztynowo',act:'verGo',f:'q'});
@@ -3272,7 +3278,7 @@ function editCard(){
 /* ---------- przegląd tygodnia (swipe) ---------- */
 let RV=null;
 /* Do przeglądu: wydatki z bieżącego okresu (i ostatnich 7 dni), których jeszcze nie przesunęłaś, oraz świeży import. */
-const revFrom=()=>{const a=perStart(ymNow()),b=iso(new Date((dayNum(today())-7)*864e5));return a<b?a:b};
+const revFrom=()=>{const a=perStart(ymNow()),b=addDays(today(),-7);return a<b?a:b};
 const revQueue=()=>{const f=revFrom();return S.expenses.filter(e=>(e.src&&!e.rev)||(!e.sw&&!e.fx&&!e.off&&e.amount>0&&e.date>=f&&e.date<=today())).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts)};
 const FACE=['','M10.5 18.5q5.5 4.5 11 0','M11 19.5h10','M10.5 21q5.5-4.5 11 0'];
 const face=k=>`<svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r=".9" fill="currentColor"/><circle cx="20" cy="13" r=".9" fill="currentColor"/><path d="${FACE[k]}"/></svg>`;

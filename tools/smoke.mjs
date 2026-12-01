@@ -98,6 +98,7 @@ r=await page.evaluate(()=>{
   res.inc=S.incomeCats.includes('Najem')&&S.ledger.at(-1).incCat==='Najem';
   S.needs.push({id:'n1',group:'Chemia',name:'Płyn',unit:'ml',lead:5,buys:[{id:'b1',date:'2026-01-01',qty:1000,price:20,end:'2026-01-31'},{id:'b2',date:iso(new Date(Date.now()-28*864e5)),qty:1000,price:20,end:''}]});
   const ns=needStat(S.needs[0]);res.need=Math.round(ns.costM)===20&&ns.left!=null&&ns.left<=5&&notifs().some(x=>/Płyn/.test(x.t));
+  {const nn={id:'n2',group:'Chemia',name:'Mydło',unit:'ml',lead:5,buys:[]};S.needs.push(nn);ACT.needBuy({id:'n2'});let f2=document.querySelector('#sheet form');f2.elements.date.value='2026-10-01';f2.requestSubmit();ACT.needBuy({id:'n2'});f2=document.querySelector('#sheet form');f2.elements.date.value='2026-10-21';f2.requestSubmit();const s2=needStat(nn);res.open=nn.buys.length===2&&nn.buys[0].end==='2026-10-21'&&s2.avgDays===20&&s2.endEst==='2026-11-10'&&!('price' in nn.buys[1]);U.tab='potrzeby';render();res.openUi=/Otworzyłam/.test(document.querySelector('#view').innerHTML)&&!/Kupiłam/.test(document.querySelector('#view').innerHTML)}
   for(const t of Object.keys(VIEWS)){U.tab=t;for(const sg of['sum','lista','wnioski','ubezp']){U.tx.seg=sg;render()}}
   res.foot=estimateNext().total>0;return res});
 ok(Object.values(r).every(Boolean),'opłaty stałe, ubezpieczenia, spłata karty, rodzaje dochodu, potrzeby i powiadomienia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));

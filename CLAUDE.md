@@ -106,6 +106,10 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 - `dupAuto()` po starcie (po synchronizacji), po paczce od Claude i po „Zaksięguj wszystkie” łączy pary z `dupPairs()` oznaczone `sure`: jednoznaczne (po jednym kandydacie z każdej strony) i dodatkowo z nieokrągłą kwotą, zgodną nazwą albo tym samym dniem i kategorią. Każde połączenie trafia do `S.dupLog` (`{id,at,e,l,title,was}`) i da się je przywrócić (`dupRestore`, zapisuje też `S.dismissed`, żeby para nie wróciła). Niepewne pary zostają w karcie „Możliwe duplikaty”.
 - W danych z wyciągów wysłanych paczkami (r26-0001…r26-1016) nie ma zdublowanych operacji — sprawdzone 2026-12-01; identycznie wyglądające wiersze mają różne salda (`k`).
 
+## Potrzeby = zużycie, nie zakupy
+
+Decyzja użytkowniczki (2026-12-01): w Potrzebach nie wpisuje się zakupów ani cen, żeby nie dublować Historii. `n.buys[]` to **otwarcia opakowań** (`{id,date,qty?,end}`): „Otworzyłam” (`needBuy`) zaczyna opakowanie i zamyka poprzednie, „Skończył się” (`needEnd`) ustawia `end`. `needStat` liczy średni czas zużycia (`avgDays`) i przewidywany koniec. Cena opakowania jest opcjonalna — `n.price` ustawia operacja z Historii oznaczona „To zakup z Potrzeb”. Daty przesuwaj przez `addDays(d,n)`; `new Date(dayNum(d)*864e5)` daje dzień później.
+
 ## Wygląd (warstwa v3)
 
 - Bazą jest ciemny motyw (`settings.theme:'dark'`, jednorazowe przełączenie przez `themeV`); jasny nadal działa i każdą zmianę stylu trzeba sprawdzić w obu.
