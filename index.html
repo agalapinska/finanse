@@ -682,6 +682,17 @@ dialog footer .primary{flex:1.5 1 0}
 .lgr.over .lv{color:var(--danger);font-weight:600}
 .calc .cl.has{background:color-mix(in srgb,var(--accent) 9%,transparent);border-left-color:var(--accent);border-radius:0 8px 8px 0}
 .calc .d.left{font-size:13px;font-weight:700;color:var(--accent)}
+.road-top{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:600;color:var(--text-2)}
+.road-top b{font-size:20px;color:var(--accent)}
+.pg-h{margin-top:8px;font-size:12px;font-weight:700;color:var(--accent)}
+.rm:not(.cur) .pg-h{color:var(--muted)}
+.pg{margin:4px 0 6px;padding-left:18px;display:grid;gap:5px;font-size:13.5px;color:var(--text-2)}
+.rm:not(.cur) .pg{font-size:13px;color:var(--muted)}
+.ins-b{flex:1;min-width:0;display:block;text-align:left}
+.ins-go{display:inline-flex;align-items:center;gap:2px;margin-top:6px;font-size:13px;font-weight:600;color:var(--accent)}
+.ins.new>i{box-shadow:0 0 0 4px color-mix(in srgb,var(--text) 9%,transparent),0 0 12px currentColor}
+.ins.read{opacity:.6}.ins.read>i{background:none!important;box-shadow:inset 0 0 0 2px var(--muted)}
+.ins.read .ins-go{color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -793,7 +804,7 @@ function defaults(){
       {id:'r6',m:'Apple|Netflix|Spotify|YouTube|HBO|Disney|^Play|Orange|T-Mobile|Vectra|UPC|Opłata za plan',cat:'subs',b:'w'},
       {id:'r7',m:'IKEA|Leroy|Castorama|Jysk|Energa|PGE|Tauron|Enea|PGNiG',cat:'mieszkanie',b:'n'},
       {id:'r8',m:'Allegro|Vinted|AliExpress|Zalando|Temu|Shein|InPost|Empik',cat:'inne',b:'w'},
-    ],learn:{},dismissed:{},quarantine:[],ledger:[],banks:['Revolut'],plans:[],notes:{},checked:{},off:[],offForms:['gotówka','voucher'],dupLog:[],inv:{from:today(),pos:[],snaps:[],moves:[],seed:1},accounts:[],incomeCats:['Wynagrodzenie','Zlecenie','Zwrot','Prezent','Inne'],needs:[],
+    ],learn:{},dismissed:{},quarantine:[],ledger:[],banks:['Revolut'],plans:[],notes:{},checked:{},off:[],offForms:['gotówka','voucher'],dupLog:[],insRead:{},inv:{from:today(),pos:[],snaps:[],moves:[],seed:1},accounts:[],incomeCats:['Wynagrodzenie','Zlecenie','Zwrot','Prezent','Inne'],needs:[],
     items:[],expenses:[],months:{},debtEvents:[],goalEvents:[],reservePays:[],history:{},
     goals:{cushion:{cash:0,account:0},jar:{name:'Cel dodatkowy',target:0,balance:0,monthly:0,day:null},assets:[]},
     card:{on:false,name:'',target:0,benefit:0,benefitName:'',period:'month',close:null,due:null,limit:null,debt:'',since:'',quick:true},cardPays:[],
@@ -876,6 +887,7 @@ function migrate(s){
   s.learn=s.learn||{};s.dismissed=s.dismissed||{};
   if(!Array.isArray(s.ledger))s.ledger=[];if(!Array.isArray(s.banks))s.banks=['Revolut'];
   if(!Array.isArray(s.plans))s.plans=[];s.notes=s.notes||{};s.checked=s.checked||{};
+  if(!s.insRead||typeof s.insRead!=='object'||Array.isArray(s.insRead))s.insRead={};
   if(!Array.isArray(s.dupLog))s.dupLog=[];s.dupLog=s.dupLog.filter(x=>x&&x.id&&x.e&&typeof x.e.amount==='number');
   if(!Array.isArray(s.off))s.off=[];if(!Array.isArray(s.offForms)||!s.offForms.length)s.offForms=['gotówka','voucher'];
   s.off=s.off.filter(o=>o&&o.id&&typeof o.amount==='number'&&typeof o.date==='string');
@@ -1388,9 +1400,52 @@ function phases(){
     {n:4,t:mc>0?`Poduszka ${kk(mc*6)}`:'Poduszka 6 msc',p:`Poduszka na 6 miesięcy${mc>0?` (${zl(mc*6)})`:''}, potem decyzja: IKE/IKZE czy nadpłata hipoteki.`},
   ].map(x=>Object.assign(x,{st:x.n<S.settings.phase?'done':x.n===S.settings.phase?'cur':'',end:S.debts.length||mc>0?s.phaseEnd[x.n]:null}));
 }
+/* Postęp planu: każda z 4 faz to 25%. Długi — spłacona część salda; poduszka — zebrane do progu 3, a potem 6 miesięcy. */
+function phaseProg(){
+  const mc=S.settings.monthCost,cu=cushion(),ph=S.settings.phase;
+  const dp=n=>{const ds=S.debts.filter(d=>d.phase===n);if(!ds.length)return ph>n?1:0;const o=sum(ds,d=>Math.max(+d.original||0,d.balance)),b=sum(ds,d=>d.balance);return o>0?clamp(1-b/o,0,1):1};
+  const p={0:1,1:dp(1),2:mc>0?clamp(cu/(mc*3),0,1):0,3:dp(3),4:mc>0?clamp((cu-mc*3)/(mc*3),0,1):0};
+  for(const n of[1,2,3,4])if(ph>n)p[n]=1;
+  p.total=(p[1]+p[2]+p[3]+p[4])/4;return p;
+}
+/* Wskazówki do fazy liczone z danych: bazą jest ostatni pełny okres (a przed startem rzetelnych danych — okres w toku). Przeliczają się przy każdym renderze. */
+function phaseGuide(n){
+  const st=S.settings,mc=st.monthCost,cu=cushion(),now=ymNow(),prev=ymAdd(now,-1),base=prev>=(st.estFrom||'2026-11')?prev:now,part=base===now;
+  if(n===0)return['Zrobione: dochody, budżet i długi są spisane.'];
+  if(n<st.phase)return['Zrobione.'];
+  const b=budget(base),pc=periodCalc(b,base),inP=e=>perOf(e.date)===base,lab=`${part?'W bieżącym okresie':'W ostatnim okresie'} (${perLabel(base)}${part?', jeszcze trwa':''})`;
+  const surplus=r2(pc.inc.total-pc.ratyPaid-pc.fixPaid-pc.jarPaid-b.manual-b.once),plus=Math.max(0,surplus);
+  const over=b.cats.map(c=>({c,d:r2(c.manual-c.varLimit)})).filter(x=>x.d>0.5).sort((a,z)=>z.d-a.d).slice(0,3);
+  const rataOf=d=>{const e=S.debtEvents.find(e=>e.debt===d.id&&e.kind==='rata'&&e.ym===base);return e?e.amount:d.payment};
+  const freed=p=>r2(sum(S.debts.filter(d=>d.phase&&d.phase<=p&&d.phase%2===1&&d.payment>0),rataOf));
+  const mths=(amt,per)=>per>0.5?Math.ceil(amt/per):null,mw=m=>`${m} ${plural(m,'miesiąc','miesiące','miesięcy')}`,out=[];
+  if(n===1||n===3){
+    const ds=S.debts.filter(d=>d.phase===n&&d.balance>0).sort((a,z)=>(z.rate||0)-(a.rate||0)),left=r2(sum(ds,d=>d.balance));
+    if(!ds.length)return['W tej fazie nie ma długów do spłaty — ustaw fazę przy długu w jego edycji.'];
+    const paidR=sum(S.debtEvents.filter(e=>inP(e)&&e.kind==='rata'&&ds.some(d=>d.id===e.debt)),e=>e.amount),paidN=sum(S.debtEvents.filter(e=>inP(e)&&e.kind==='nadplata'&&ds.some(d=>d.id===e.debt)),e=>e.amount);
+    const raty=r2(sum(ds,rataOf)),pace=r2(raty+(n===3?freed(1):0)+plus),m=mths(left,pace);
+    out.push(`Do spłaty zostało <strong>${zl(left)}</strong>: ${ds.map(d=>`${esc(d.name)} ${zl(d.balance,0)}${d.rate?` (${fmt(d.rate)}%)`:''}`).join(', ')}.`);
+    out.push(`${lab} na te długi poszło ${zl(paidR+paidN,0)}${paidN>0?`, w tym nadpłaty ${zl(paidN,0)}`:' — same raty, bez nadpłat'}.`);
+    out.push(surplus>0.5?`Po opłaceniu wszystkiego zostało ${zl(surplus,0)}. Przelej tę kwotę jako nadpłatę na „${esc(ds[0].name)}” — ma najwyższe oprocentowanie.`
+      :`Okres ${part?'jest na razie':'zamknął się'} ${zl(-surplus,0)} na minusie, więc nie ma z czego nadpłacać.${over.length?` Najpierw odzyskaj: ${over.map(x=>`${esc(x.c.name)} — ${zl(x.d,0)} ${x.c.varLimit>0?'ponad limit':'bez limitu'}`).join('; ')}.`:''}`);
+    if(m)out.push(`W tym tempie (${zl(pace,0)} miesięcznie${n===3&&freed(1)>0?`, razem z ratami zwolnionymi po fazie 1`:''}) spłata zajmie ok. ${mw(m)}${n===st.phase?` — do ${ymGen(ymAdd(now,m))}`:' od startu tej fazy'}. Każde dodatkowe 500 zł miesięcznie skraca to do ok. ${mw(mths(left,pace+500))}.`);
+    const np=[...payments(now),...payments(ymAdd(now,1))].find(p=>!p.paid&&ds.some(d=>'d:'+d.id===p.key));
+    if(np&&n===st.phase)out.push(`Najbliższa płatność: ${esc(np.name)} — ${zl(np.amount)}${np.date?` do ${dLabel(np.date)}`:''}.`);
+    return out;
+  }
+  if(!(mc>0))return['Ustaw koszt miesiąca życia (zmień fazę → koszt miesiąca), a policzę próg poduszki.'];
+  const k=n===2?3:6,goal=mc*k,miss=Math.max(0,r2(goal-cu)),cIn=sum(S.goalEvents.filter(e=>e.goal==='cushion'&&inP(e)),e=>e.amount),real=r2(pc.ratyPaid+pc.fixPaid+b.manual+b.once),fr=freed(n-1),pace=r2(fr+plus),m=mths(miss,pace);
+  out.push(`Cel: <strong>${zl(goal,0)}</strong> (${k} × ${zl(mc,0)}). Masz ${zl(cu,0)} — ${miss>0?`brakuje ${zl(miss,0)}`:'próg osiągnięty'}.`);
+  if(real>0&&Math.abs(real-mc)>mc*0.1)out.push(`${lab} realne koszty wyniosły ${zl(real,0)}, czyli ${real>mc?'więcej':'mniej'} niż założone ${zl(mc,0)}. Próg liczony z faktycznych kosztów to ${zl(real*k,0)} — rozważ zmianę kosztu miesiąca.`);
+  out.push(`${lab} na poduszkę trafiło ${zl(cIn,0)}.`);
+  if(miss>0)out.push(m?`Po spłacie wcześniejszych faz zwolni się ${zl(fr,0)} rat miesięcznie${plus>0.5?`; z nadwyżką ${zl(plus,0)} daje to ${zl(pace,0)}`:''}. Odkładając tyle, dojdziesz do progu w ok. ${mw(m)} od startu tej fazy.`
+    :'Na razie nie ma z czego odkładać: okres jest na minusie, a raty wcześniejszych faz jeszcze się nie zwolniły.');
+  return out;
+}
 function roadStrip(){
-  return`<button class="card road" data-act="tab" data-tab="cele" aria-label="Plan faz — otwórz szczegóły"><ol>${phases().map(p=>`
-    <li class="${p.st}"><span class="n">${p.st==='done'?'✓':p.n}</span><span class="t">${esc(p.t)}</span><span class="d">${p.st==='done'?'zrobione':p.end?'~'+ymShort(p.end):p.st==='cur'?'w toku':'&nbsp;'}</span></li>`).join('')}</ol></button>`;
+  const pp=phaseProg(),tot=Math.round(pp.total*100);
+  return`<button class="card road" data-act="tab" data-tab="cele" aria-label="Plan faz — postęp ${tot}%"><div class="road-top"><span>Postęp planu</span><b class="num">${tot}%</b></div><div class="bar sm" style="margin:8px 0 14px"><i style="width:${tot}%"></i></div><ol>${phases().map(p=>`
+    <li class="${p.st}"><span class="n">${p.st==='done'?'✓':p.n}</span><span class="t">${esc(p.t)}</span><span class="d">${p.n===0?'zrobione':`${Math.round(pp[p.n]*100)}%${p.st!=='done'&&p.end?' · ~'+ymShort(p.end):''}`}</span></li>`).join('')}</ol></button>`;
 }
 function phaseBanner(){
   const t=target(),p=S.settings.phase;if(t.type!=='done'||!(S.debts.some(d=>d.phase)||S.settings.monthCost>0))return'';
@@ -1816,9 +1871,9 @@ function vCele(){
     ${invWidget()}
   </div><div class="col">
     <section class="card"><div class="h"><span>Plan faz</span><button class="link" data-act="setPlan">zmień fazę</button></div>
-      ${phases().map(p=>`<div class="rm ${p.st}"><span class="n">${p.st==='done'?'✓':p.n}</span><div><b>Faza ${p.n}: ${esc(p.t)}</b> ${p.st==='cur'?'<span class="badge acc">teraz</span>':''}
-        <p>${p.p}</p>${p.st!=='done'&&p.end?`<small>Prognoza końca: ${ymLabel(p.end)} przy ${zl(st.avgSurplus)}/msc nadwyżki</small>`:''}</div></div>`).join('')}
-      <div class="note">Daty wynikają z prognozy w zakładce Długi — zmień tam średnią nadwyżkę, a oś przeliczy się sama. Fazę każdego długu ustawisz w jego edycji.</div></section>
+      ${(pp=>phases().map(p=>`<div class="rm ${p.st}"><span class="n">${p.st==='done'?'✓':p.n}</span><div><b>Faza ${p.n}: ${esc(p.t)}</b> ${p.st==='cur'?'<span class="badge acc">teraz</span>':''} ${p.n>0?`<span class="badge">${Math.round(pp[p.n]*100)}%</span>`:''}
+        <p>${p.p}</p>${p.n>0&&p.st!=='done'?`<div class="pg-h">${p.st==='cur'?'Co zrobić teraz':'Co będzie potrzebne'}</div><ul class="pg">${phaseGuide(p.n).map(x=>`<li>${x}</li>`).join('')}</ul>`:''}${p.st!=='done'&&p.end?`<small>Prognoza końca: ${ymLabel(p.end)} przy ${zl(st.avgSurplus)}/msc nadwyżki</small>`:''}</div></div>`).join(''))(phaseProg())}
+      <div class="note">Wskazówki przy fazach liczą się same z danych ostatniego pełnego okresu: wpływów, zapłaconych rat i kosztów, wydatków i limitów. Zmieniają się po każdej nowej operacji, spłacie i wpłacie. Fazę każdego długu ustawisz w jego edycji.</div></section>
   </div></div>`;
 }
 
@@ -2161,6 +2216,13 @@ const ACT={
   txSeg(d){U.tx.seg=d.s;if(U.tab!=='transakcje'){U.tab='transakcje';history.replaceState(null,'','#transakcje')}render();scrollTo(0,0)},
   txF(d){U.tx.b=d.b;render()},
   insX(d){S.dismissed[d.id]=1;done()},
+  insGo(d){
+    const id=String(d.id||''),k=id.split(':')[0],a=id.slice(k.length+1).split(':')[0];S.insRead[id]=1;save();
+    if(k==='lim'){U.open.add('cat:'+a);U.tab='budzet';history.replaceState(null,'','#budzet');render();const el=$(`details[data-open="cat:${a}"]`);if(el)el.scrollIntoView({block:'center'});return}
+    if(k==='vol'){render();ACT.insVol({id:a});return}
+    if(k==='unu'||k==='rec'){const e=k==='unu'?S.expenses.find(x=>x.id===a):null;U.tx.seg='lista';U.tx.q=e?(e.note||''):a;U.tx.b='';U.tx.sort='';U.tab='transakcje';history.replaceState(null,'','#transakcje');render();scrollTo(0,0);return}
+    ACT.insTx({id:a});
+  },
   verGo(d){U.tab='historia';U.h.seg='ops';U.h.f=d.f;U.h.q='';U.h.bank='';U.h.ym='';U.h.max=200;history.replaceState(null,'','#historia');render();scrollTo(0,0)},
   quarDel(d){const e=S.quarantine.find(x=>x.id===d.id);S.quarantine=S.quarantine.filter(x=>x!==e);done();toast('Usunięto wpis',{label:'Cofnij',fn(){S.quarantine.push(e);done()}})},
   quarBack(d){const e=S.quarantine.find(x=>x.id===d.id);if(!e)return;S.quarantine=S.quarantine.filter(x=>x!==e);delete e.qAt;e.okBig=true;
@@ -2821,11 +2883,12 @@ function insights(){
   const ord={bad:0,warn:1,info:2,ok:3};
   return out.filter(x=>!S.dismissed[x.id]).sort((a,b)=>ord[a.tone]-ord[b.tone]);
 }
+/* Wniosek nie znika po przeczytaniu: stuknięcie przenosi do miejsca, którego dotyczy, i gasi oznaczenie „nowe” (S.insRead). Ukrycie na stałe to osobny przycisk ×. */
 function insCard(max){
-  const all=insights(),l=max?all.slice(0,max):all;
-  return`<section class="card"><div class="h"><span>Wnioski z Twoich liczb</span>${max&&all.length>max?`<button class="link" data-act="txSeg" data-s="wnioski">wszystkie (${all.length})</button>`:`<small>${all.length||''}</small>`}</div>
-    ${l.map(x=>`<div class="ins ${x.tone}"><i></i><div><b>${esc(x.title)}</b><p>${esc(x.text)}</p><small>Reguła: ${esc(x.rule)}</small>${x.vol?`<button class="link" style="margin-top:6px;font-size:13.5px" data-act="insVol" data-id="${x.vol}">Zobacz wykres</button>`:''}${x.cat?`<button class="link" style="margin-top:6px;font-size:13.5px" data-act="insTx" data-id="${x.cat}">Pokaż te wpisy</button>`:''}</div>
-      <button class="ib" data-act="insX" data-id="${esc(x.id)}" aria-label="Ukryj ten wniosek">${ico('x',16)}</button></div>`).join('')||'<div class="empty">Na razie nic nie odbiega od normy. Wnioski pojawią się, gdy przybędzie transakcji — każdy wynika z jawnej reguły, a nie ze zgadywania.</div>'}</section>`;
+  const all=insights().sort((a,b)=>(S.insRead[a.id]?1:0)-(S.insRead[b.id]?1:0)),l=max?all.slice(0,max):all,nw=all.filter(x=>!S.insRead[x.id]).length;
+  return`<section class="card"><div class="h"><span>Wnioski z Twoich liczb</span>${nw?`<span class="badge acc">${nw} ${plural(nw,'nowy','nowe','nowych')}</span>`:''}${max&&all.length>max?`<button class="link" data-act="txSeg" data-s="wnioski">wszystkie (${all.length})</button>`:''}</div>
+    ${l.map(x=>{const rd=!!S.insRead[x.id];return`<div class="ins ${x.tone} ${rd?'read':'new'}"><i></i><button class="ins-b" data-act="insGo" data-id="${esc(x.id)}"><b>${esc(x.title)}</b><p>${esc(x.text)}</p><small>Reguła: ${esc(x.rule)}</small><span class="ins-go">${rd?'Przeczytane · pokaż ponownie':'Zobacz, czego dotyczy'} ${ico('r',14)}</span></button>
+      <button class="ib" data-act="insX" data-id="${esc(x.id)}" aria-label="Ukryj ten wniosek na stałe">${ico('x',16)}</button></div>`}).join('')||'<div class="empty">Na razie nic nie odbiega od normy. Wnioski pojawią się, gdy przybędzie transakcji — każdy wynika z jawnej reguły, a nie ze zgadywania.</div>'}</section>`;
 }
 function vTxWnioski(ym){
   const b=budget(ym),cs=b.cats.map((c,i)=>Object.assign({i},c)).filter(c=>c.done>0||c.limit>0);

@@ -98,6 +98,12 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 
 `heroCard` pokazuje **realny stan konta do wydatków**: `accBal(mainAcc())` = kotwica `accounts[].bal={date,amount}` (podaje ją użytkowniczka przez „zmień stan konta”, `ACT.balEdit`) plus operacje z Historii po tej dacie; konto wskazuje `settings.mainAcc`. Pod spodem „Gdybyś wykorzystała wszystko” = stan konta + wpływy planowane do końca okresu − niewykorzystane limity − `periodCalc().pending`. Bez kotwicy licznik wraca do `periodCalc().free`. Łuk (`gaugeCats`) dzieli wydatki zmienne na kategorie w kolorach `CC(i)` (20 kolorów + szary), a lista pod nim wyróżnia kategorie z niewykorzystanym limitem i podaje dokładną kwotę. `catAvg(id)` (średnia z 3 pełnych okresów od `settings.estFrom`) włącza się sama, gdy są 3 pełne okresy rzetelnych danych — wtedy lista pokazuje „zwykle X”.
 
+## Plan faz: postęp i wskazówki; wnioski „przeczytane”
+
+- `phaseProg()` liczy postęp planu: każda z 4 faz to 25% (długi — spłacona część salda względem `original`; poduszka — do progu 3, potem 6 miesięcy). Pasek w Celach (`roadStrip`) pokazuje sumę i procent przy każdym kroku.
+- `phaseGuide(n)` generuje wskazówki dla fazy z danych ostatniego pełnego okresu (przed `settings.estFrom` — okresu w toku): saldo i oprocentowanie długów, faktycznie zapłacone raty i nadpłaty, nadwyżka okresu, kategorie ponad limit, tempo i liczba miesięcy, próg poduszki względem realnych kosztów. Żadnych tekstów na sztywno o kwotach — wszystko liczy się przy renderze.
+- Wnioski (`insCard`): stuknięcie (`insGo`) zapisuje `S.insRead[id]`, przenosi do miejsca, którego wniosek dotyczy (Budżet, lista transakcji, wykres), i gasi oznaczenie „nowe”; przeczytane zostają na liście przygaszone. Trwałe ukrycie to nadal `S.dismissed` (przycisk ×).
+
 ## Wyliczenie okresu (Start)
 
 **Zasada użytkowniczki (2026-12-01): do rachunku wchodzi tylko to, co oznaczone jako zapłacone.** `periodCalc(b,ym)` liczy wynik okresu z zapłaconych rat (`payments().paid`), zapłaconych kosztów stałych (`fixPaid`: podpięte w Historii, odhaczone w Płatnościach albo z kwotą wpisaną w oknie pozycji), wpłaconego słoika, rezerw, całego budżetu zmiennego i jednorazowych. Niezapłacone pozycje planu są w `pending` i pokazują się osobno („po ich zapłaceniu zostanie…”) — nie odejmuj ich od głównej liczby. `calcCard` bierze liczby wyłącznie z `periodCalc`; licznik na górze — patrz „Licznik na Starcie”.
