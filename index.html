@@ -574,16 +574,14 @@ dialog{border-radius:30px 30px 0 0;box-shadow:inset 0 0 0 1px color-mix(in srgb,
 .nav button[data-tab=potrzeby]{--tc:var(--h-potrzeby)}.nav button[data-tab=dlugi]{--tc:var(--h-dlugi)}.nav button[data-tab=cele]{--tc:var(--h-cele)}.nav button[data-tab=inwestycje]{--tc:var(--h-inwestycje)}
 @media (max-width:1099.98px){
   .app{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
-  .nav{left:50%;right:auto;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100% - 20px),480px);display:flex;gap:0;padding:5px;border:0;border-radius:30px;overflow:hidden;
+  .nav{left:50%;right:auto;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100% - 20px),480px);display:flex;gap:0;padding:4px 15px;border:0;border-radius:30px;overflow:hidden;
     background:color-mix(in srgb,var(--surface-2) 70%,transparent);backdrop-filter:saturate(1.8) blur(28px);-webkit-backdrop-filter:saturate(1.8) blur(28px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 9%,transparent),0 14px 40px -10px rgba(0,0,0,.55)}
-  .nav button{flex:1 1 0;min-width:0;min-height:54px;padding:0;display:grid;place-items:center;border-radius:24px;font-size:0;color:color-mix(in srgb,var(--tc) 62%,var(--muted));transition:color .2s}
-  .nav button svg{transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
-  .nav button span{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font-size:9.5px;font-weight:700;letter-spacing:.01em;white-space:nowrap;opacity:0;transition:opacity .2s}
+  .nav button{flex:1 1 0;min-width:0;min-height:58px;padding:0;display:grid;place-items:center;border-radius:24px;font-size:0;color:color-mix(in srgb,var(--tc) 62%,var(--muted));transition:color .2s}
+  .nav button span{position:absolute;left:50%;bottom:5px;transform:translateX(-50%);font-size:9px;line-height:1.2;font-weight:700;letter-spacing:.01em;white-space:nowrap;opacity:0;transition:opacity .2s}
   .nav button[aria-current=page]{color:var(--tc)}
-  .nav button[aria-current=page] svg{transform:translateY(-7px)}
   .nav button[aria-current=page] span{opacity:1}
   .nav button[aria-current=page]::after{content:"";position:absolute;left:50%;bottom:-14px;width:64px;height:34px;transform:translateX(-50%);pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--tc) 60%,transparent),transparent);filter:blur(6px)}
-  .nav .dot{top:9px;left:calc(50% + 7px);border-color:transparent}
+  .nav .dot{top:13px;left:calc(50% + 7px);border-color:transparent}
   .toast{bottom:calc(92px + env(safe-area-inset-bottom))}
 }
 @media (min-width:1100px){
@@ -605,11 +603,6 @@ dialog{border-radius:30px 30px 0 0;box-shadow:inset 0 0 0 1px color-mix(in srgb,
 .g-c>small{display:block;margin-top:5px;font-size:13px;color:var(--text-2)}
 .duo .card>.h::before{display:none}
 .h small{text-align:right}
-@media (max-width:1099.98px){
-  .nav button:first-child span{left:8px;transform:none}
-  .nav button:last-child span{left:auto;right:6px;transform:none}
-  .nav button[aria-current=page] .dot{top:3px}
-}
 @media (min-width:1100px) and (max-width:1260px){.nav{gap:2px}.nav button{padding:0 9px;gap:6px;font-size:13px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
