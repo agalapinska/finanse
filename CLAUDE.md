@@ -116,6 +116,10 @@ Ustawienia → „Praca z Claude w czacie” → „Pobierz plik dla czatu” za
 
 Rytm: Claude w czacie oddaje jej `zmiany-RRRR-MM-DD.json` (`{note, ops}` w formacie paczki). Ona przynosi ten plik **i wyciągi** tutaj. Zanim wyślesz go przez `tools/sync.mjs push`: sprawdź każdą operację z wyciągami i z aktualnym stanem (poproś o świeży eksport, jeśli go nie masz), odrzuć zmiany sald długów i pól technicznych (`dev`, `exp`, `k`, `lid`), a rzeczy opisane słowami w `note` zrób sam. Gdy zmieniasz model danych albo operacje paczek, zaktualizuj `CHAT_SPEC` — to jedyna instrukcja, jaką widzi Claude w czacie.
 
+## Podział operacji na kategorie
+
+`l.split=[{cat,amount,note}]` (kwoty dodatnie, suma = kwota operacji bez znaku) rozbija jedną operację z Historii na kilka wpisów budżetu: `ledSyncAll` tworzy po jednym wpisie w `S.expenses` na część (`id='x'+id+'~'+i`, `part:i`) zamiast pojedynczego. Edycja takiego wpisu z listy transakcji zmienia część (`expToLed`), usunięcie — usuwa część. Podgląd i „Usuń podział” są w „Więcej ustawień”; podziały przychodzą paczką (np. koszyki Allegro rozpisane w czacie). Zakupy opłacone voucherem nie wchodzą do budżetu — przy częściowej płatności kartą dzielę proporcjonalnie tylko kwotę z karty.
+
 ## Regularne płatności
 
 Operacja z `l.rec={days}` (pole „regularna” w formularzu operacji albo „Regularna płatność” w „Więcej ustawień”) tworzy serię po tytule (`recSeries`, klucz `mkey(title)`). `recPayments(ym)` dokłada ją do `payments(ym)` w okresie, w którym wypada kolejny termin (ostatnia operacja serii + `days`); operacja z wyciągu o tym samym tytule w tym okresie odhacza ją sama (`auto`), ręczne odhaczenie zapisuje `months[ym].paid['rec-'+klucz]`. Seria z `fx` na koszt stały, który ma dzień płatności, nie jest dublowana. Regularne płatności nie wchodzą do `periodCalc` — to lista kontrolna, nie pozycja budżetu.

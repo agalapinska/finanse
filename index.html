@@ -792,9 +792,18 @@ const slug=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''
 const accKind=n=>/sejf|oszcz/i.test(n)?'oszczędności':/ikze|ike|xtb|inwest|makler/i.test(n)?'inwestycja':/kart/i.test(n)?'karta kredytowa':'konto';
 function ledSyncAll(s){
   const P=Math.min(28,Math.max(1,+s.settings.periodDay||1)),per=d=>P>1&&+d.slice(8,10)<P?ymAdd(d.slice(0,7),-1):d.slice(0,7);
-  const ex=new Map(s.expenses.map(e=>[e.id,e])),cats=new Map(s.categories.map(c=>[c.id,c])),drop=new Set();
+  const ex=new Map(s.expenses.map(e=>[e.id,e])),cats=new Map(s.categories.map(c=>[c.id,c])),drop=new Set(),parts=new Set();
   for(const l of s.ledger){
     const inv=l.type==='inwest',pend=l.ins&&!l.ins.done,want=l.inB&&!pend&&(inv||(LBUD.includes(l.type)&&cats.has(l.cat)));let e=ex.get(l.exp||'x'+l.id);
+    /* Podział: l.split=[{cat,amount,note}] rozbija jedną operację (np. koszyk Allegro) na kilka wpisów budżetu — po jednym na kategorię. */
+    const sp=Array.isArray(l.split)?l.split.filter(q=>q&&cats.has(q.cat)&&+q.amount>0):[];
+    if(sp.length&&l.inB&&!pend&&l.amount<0&&LBUD.includes(l.type)){
+      if(e&&e.lid===l.id&&e.part==null)drop.add(e.id);delete l.exp;
+      l.split.forEach((q,i)=>{if(!sp.includes(q))return;const id='x'+l.id+'~'+i;let x=ex.get(id);if(!x){x={id,ts:Date.parse(l.date)||0,src:'rev',rev:true,lid:l.id};s.expenses.push(x);ex.set(id,x)}
+        x.part=i;x.date=l.date;x.amount=Math.round(+q.amount*100)/100;x.cat=q.cat;x.note=q.note?`${l.title} — ${q.note}`:l.title;if(l.bank)x.bank=l.bank;if(l.plan)x.plan=l.plan;else delete x.plan;
+        if(!x.b||x.b==='s')x.b=cats.get(q.cat).b||'w';delete x.fx;if(l.imp)x.imp=true;else delete x.imp;if(l.once)x.once=true;else delete x.once;parts.add(id)});
+      continue;
+    }
     if(!want){if(e&&e.lid===l.id)drop.add(e.id);delete l.exp;continue}
     if(!e){e={id:'x'+l.id,ts:Date.parse(l.date)||0,src:'rev',rev:true,lid:l.id};s.expenses.push(e);ex.set(e.id,e)}
     let a=-l.amount;if(l.ins&&l.ins.done)a=Math.max(0,a-(+l.ins.back||0));
@@ -804,6 +813,7 @@ function ledSyncAll(s){
     if(l.fx)e.fx=l.fx;else delete e.fx;if(l.k)e.k=l.k;if(l.imp)e.imp=true;else delete e.imp;if(l.once)e.once=true;else delete e.once;
   }
   if(drop.size)s.expenses=s.expenses.filter(e=>!drop.has(e.id));
+  s.expenses=s.expenses.filter(e=>e.part==null||parts.has(e.id)); /* części po usuniętym lub zmienionym podziale */
   /* Opłaty stałe: suma operacji podpiętych pod pozycję budżetu zastępuje plan w okresie, w którym zapłacono (dwa rachunki w okresie się sumują). */
   for(const m of Object.values(s.months))if(m&&m.fxAuto){for(const id in m.fxAuto)if(m.fixed)delete m.fixed[id];delete m.fxAuto}
   const ids=new Set(s.items.map(i=>i.id));
@@ -2108,7 +2118,7 @@ const ACT={
         if(e){Object.assign(e,v);if(e.src){e.rev=true;if(e.note)S.learn[mkey(e.note)]={cat:e.cat,b:e.b}}expToLed(e);ledSyncAll(S)}
         else S.expenses.push(Object.assign({id:uid(),ts:Date.now(),rev:true},v));
       },
-      onDelete:e?()=>{const l=e.lid&&S.ledger.find(z=>z.id===e.lid);if(l){l.inB=false;delete l.exp}S.expenses=S.expenses.filter(x=>x.id!==e.id);done();toast(l?'Wydatek zdjęty z budżetu — operacja została w Historii':'Usunięto transakcję',{label:'Cofnij',fn(){if(l)l.inB=true;else S.expenses.push(e);ledSyncAll(S);done()}})}:null});
+      onDelete:e?()=>{const l=e.lid&&S.ledger.find(z=>z.id===e.lid);if(l&&e.part!=null&&l.split){l.split.splice(e.part,1);if(!l.split.length)delete l.split;ledSyncAll(S);done();toast('Usunięto część podziału');return}if(l){l.inB=false;delete l.exp}S.expenses=S.expenses.filter(x=>x.id!==e.id);done();toast(l?'Wydatek zdjęty z budżetu — operacja została w Historii':'Usunięto transakcję',{label:'Cofnij',fn(){if(l)l.inB=true;else S.expenses.push(e);ledSyncAll(S);done()}})}:null});
   },
   txSeg(d){U.tx.seg=d.s;if(U.tab!=='transakcje'){U.tab='transakcje';history.replaceState(null,'','#transakcje')}render();scrollTo(0,0)},
   txF(d){U.tx.b=d.b;render()},
@@ -2343,6 +2353,7 @@ const ACT={
     if(l){for(const k of['cat','note','plan'])l[k]=x.was[k];if(!x.was.imp)delete l.imp;if(!x.was.once)delete l.once;S.dismissed[`dup:${x.e.id}:${l.id}`]=1}
     S.expenses.push(x.e);S.dupLog=S.dupLog.filter(z=>z!==x);ledSyncAll(S);$('#sheet').close();done();toast('Przywrócono ręczny wpis — to dwa osobne wydatki');
   },
+  splitClear(d){const l=S.ledger.find(x=>x.id===d.id);if(!l)return;const was=l.split;delete l.split;ledSyncAll(S);$('#sheet').close();done();toast('Podział usunięty — operacja liczy się w jednej kategorii',{label:'Cofnij',fn(){l.split=was;ledSyncAll(S);done()}})},
   dupNo(d){S.dismissed[`dup:${d.e}:${d.l}`]=1;done()},
   fixInfo(d){
     const it=item(d.id);if(!it)return;const m=M(U.ym),fs=fixStat(it.id),auto=!!(m.fxAuto&&m.fxAuto[it.id]),by={},eff=it.nextAmount!=null&&validYM(it.nextFrom)&&it.nextFrom<=ymNow(),cur=eff?it.nextAmount:it.amount,pend=!eff&&it.nextAmount!=null&&validYM(it.nextFrom);
@@ -2603,6 +2614,7 @@ function syncFixed(ym){const m=M(ym),s={};for(const e of S.expenses)if(e.fx&&per
 /* Wyciąg CSV z Revoluta (Type, Product, Started Date, Completed Date, Description, Amount, Fee, Currency, State, Balance). */
 function expToLed(e){
   const l=e&&e.lid&&S.ledger.find(z=>z.id===e.lid);if(!l)return;
+  if(e.part!=null){const q=l.split&&l.split[e.part];if(q){if(cat(e.cat))q.cat=e.cat;q.amount=r2(e.amount)}return}
   l.date=e.date;l.amount=r2(-e.amount);l.plan=e.plan||'';if(e.imp)l.imp=true;else delete l.imp;if(e.once)l.once=true;else delete l.once;
   if(e.cat==='')l.type='inwest';else{if(l.type==='inwest')l.type=l.amount>0?'zwrot':'zakup';l.cat=e.cat}
 }
@@ -2808,8 +2820,8 @@ function ledRows(ym){
     return`${mh}<div class="hrow ${cls} ${x.q?'q':''} ${x.imp?'imp':''} ${isPen(x)?'pen':''}" ${mh?'style="border-top:0"':''}><button class="hmain" data-act="ledEdit" data-id="${x.id}">
       <span class="hd">${+x.date.slice(8)}<small>${MIES_S[+x.date.slice(5,7)-1]}</small></span>
       <span class="ht"><b>${esc(x.title||LT[x.type])}</b><small>${esc(x.bank||'—')} · ${isPen(x)?'Odsetki karne':LT[x.type]||'?'}${x.other?' → '+esc(x.other):''}${x.incCat?' · '+esc(x.incCat):''}${x.fx&&item(x.fx)?' · opłata stała: '+esc(item(x.fx).name):''}${x.rec?` · co ${x.rec.days} dni`:''}${x.paid?' · zapłacono: '+esc(x.paid):''}${x.ins?(x.ins.done?' · ubezp.: odzyskano '+zl(+x.ins.back||0):' · ubezp.: czeka na zwrot'):''}</small>${x.note?`<small class="hn">„${esc(x.note)}”</small>`:''}</span></button>
-      <span class="hc">${bud?`<select data-change="ledCat" data-id="${x.id}" aria-label="Kategoria: ${esc(x.title)}">${opts(x.inB?x.cat:'')}</select>`:''}</span>
-      <span class="ha num">${x.amount>0?'+':''}${zl(x.amount)}<small>${x.q?'do weryfikacji':x.once&&x.inB?'jednorazowe'+(c?' · '+esc(c.name):''):x.imp?'impuls'+(x.inB&&c?' · '+esc(c.name):''):bud?(x.inB&&c?esc(c.name):'poza budżetem'):''}</small></span></div>`}).join('')||`<div class="empty" style="padding:14px 0">${S.ledger.length?'Brak operacji dla tego widoku.':'Historia jest pusta. Zaimportuj wyciąg CSV z banku albo dodaj operację ręcznie.'}</div>`}
+      <span class="hc">${bud&&x.split&&x.split.length?`<small>podział na ${x.split.length} ${plural(x.split.length,"kategorię","kategorie","kategorii")}</small>`:bud?`<select data-change="ledCat" data-id="${x.id}" aria-label="Kategoria: ${esc(x.title)}">${opts(x.inB?x.cat:'')}</select>`:''}</span>
+      <span class="ha num">${x.amount>0?'+':''}${zl(x.amount)}<small>${x.q?'do weryfikacji':x.inB&&x.split&&x.split.length?x.split.map(q=>esc(cat(q.cat)?.name||'?')).filter((v,i,a)=>a.indexOf(v)===i).slice(0,2).join(', ')+(x.split.length>2?'…':''):x.once&&x.inB?'jednorazowe'+(c?' · '+esc(c.name):''):x.imp?'impuls'+(x.inB&&c?' · '+esc(c.name):''):bud?(x.inB&&c?esc(c.name):'poza budżetem'):''}</small></span></div>`}).join('')||`<div class="empty" style="padding:14px 0">${S.ledger.length?'Brak operacji dla tego widoku.':'Historia jest pusta. Zaimportuj wyciąg CSV z banku albo dodaj operację ręcznie.'}</div>`}
   ${l.length>MAX?`<div class="btns" style="margin:8px 0 10px"><button class="btn sm" data-act="ledMore">Pokaż kolejne (${Math.min(200,l.length-MAX)} z ${l.length-MAX})</button></div>`:''}</section>`;
 }
 function vHistoria(){
@@ -2891,7 +2903,8 @@ function ledSetDebt(l,debtId,kind){
 }
 function ledForm(l){
   const fixItems=S.items.filter(i=>i.type==='fix');
-  sheet({title:'Więcej ustawień',desc:`${esc(l.title)} · ${zl(l.amount)} · ${dLabel(l.date)}`,submit:'Zapisz zmiany',delLabel:'Usuń operację',onBack:()=>composer(l),fields:[
+  sheet({title:'Więcej ustawień',desc:`${esc(l.title)} · ${zl(l.amount)} · ${dLabel(l.date)}`,submit:'Zapisz zmiany',delLabel:'Usuń operację',onBack:()=>composer(l),
+    extra:l.split&&l.split.length?`<div class="h" style="margin:16px 0 4px">Podział na kategorie</div>${l.split.map(q=>`<div class="kv"><span>${esc(cat(q.cat)?.name||'?')}${q.note?`<small style="display:block">${esc(q.note)}</small>`:''}</span><span class="am num">${zl(+q.amount)}</span></div>`).join('')}<div class="kv total"><span>Razem</span><span class="am num">${zl(sum(l.split,q=>+q.amount))}</span></div><div class="btns"><button type="button" class="btn sm ghost" data-act="splitClear" data-id="${l.id}">Usuń podział</button></div>`:'',fields:[
     {k:'type',label:'Rodzaj operacji',type:'select',opts:Object.entries(LT),value:l.type},
     {k:'cat',label:'Kategoria budżetu',type:'select',opts:[['','— brak / poza budżetem'],...catOpts()],value:l.cat||'',half:1},
     {k:'inB',label:'Licz w budżecie',type:'select',opts:[['1','tak'],['','nie']],value:l.inB?'1':'',half:1},
@@ -3053,6 +3066,7 @@ Zasady:
 - Używaj wyłącznie identyfikatorów z tego pliku. Nowym elementom nadaj id zaczynające się od \`c-\`.
 - Operacja (\`ledger\`): \`amount\` ujemne = obciążenie, dodatnie = wpływ. \`type\`: zakup, przelew, gotowka, oplata, zwrot (te mogą wejść do budżetu), wlasny, wewn (ruch między własnymi kontami), dlug (spłata), inwest, wplyw, wplywwl.
 - \`inB:true\` = licz w budżecie (tylko z kategorią w \`cat\`). \`fx\` = id kosztu stałego, który ta operacja opłaca (oznacza go jako zapłacony w tym okresie). \`once:true\` = jednorazowy, poza limitem kategorii. \`imp:true\` = impuls. \`plan\` = id planu wydatku. \`q:true\` = do weryfikacji. \`rec:{"days":30}\` = regularna płatność powtarzana co tyle dni — pojawia się w Płatnościach w przewidywanym terminie, a kolejna operacja z wyciągu o tym samym tytule odhacza ją sama.
+- Jedną operację można rozbić na kilka kategorii: \`"split":[{"cat":"ID_KATEGORII","amount":12.34,"note":"co to"}]\` — kwoty dodatnie, ich suma musi równać się kwocie operacji (bez znaku). Dotyczy tylko wydatków liczonych w budżecie.
 - Koszt stały bez operacji na wyciągu oznaczasz przez \`months.OKRES.paid.ID\` (true) albo \`months.OKRES.fixed.ID\` (faktyczna kwota). OKRES to klucz okresu z nagłówka (np. 2026-11 = 10.11–9.12).
 - Pozycja budżetu (\`items\`): \`type\` fix = koszt stały, var = limit zmienny, res = rezerwa. Zmianę ceny od przyszłego okresu zapisz jako \`nextAmount\` i \`nextFrom\` (klucz okresu).
 - Nie zmieniaj sald długów, zdarzeń spłat, sald poduszki ani pól \`dev\`, \`exp\`, \`k\`, \`lid\`. Jeśli coś takiego trzeba poprawić, opisz to słowami w \`note\` — zrobi to Claude Code na podstawie wyciągów.
@@ -3079,7 +3093,7 @@ function chatDoc(){
     '## Plany wydatków','',tbl(['id','nazwa','od','do','suma'],S.plans.map(p=>[p.id,p.name,p.from||'',p.to||'',n2(planSum(p.id))])),
     '## Potrzeby (zużycie produktów)','',tbl(['id','grupa','produkt','w użyciu od','starcza średnio (dni)','przewidywany koniec'],S.needs.map(n=>{const s=needStat(n);return[n.id,n.group||'',n.name,s.open?s.open.date:'',s.avgDays?Math.round(s.avgDays):'',s.endEst||'']})),
     `Impulsy w bieżącym okresie: ${n2(sum(impOf(now),e=>e.amount))}; poza obiegiem (gotówka, vouchery) — dochód ${n2(sum(S.off.filter(o=>o.kind==='in'),o=>o.amount))}, wydatki ${n2(sum(S.off.filter(o=>o.kind==='out'),o=>o.amount))}.`,'');
-  const ops=ym=>tbl(['id','data','konto','kwota','tytuł','rodzaj','kategoria','w budżecie','znaczniki','notatka'],S.ledger.filter(l=>perOf(l.date)===ym).sort((a,z)=>a.date.localeCompare(z.date)||(a.id<z.id?-1:1)).map(l=>[l.id,l.date,l.bank,n2(l.amount),l.title,l.type,l.cat||'',l.inB?'tak':'nie',[l.fx?'fx:'+l.fx:'',l.plan?'plan:'+l.plan:'',l.debt?'dług:'+l.debt:'',l.once?'jednorazowe':'',l.imp?'impuls':'',l.rec?`regularna:${l.rec.days}dni`:'',l.ins?(l.ins.done?'ubezp:rozliczone':'ubezp:czeka'):'',l.q?'DO WERYFIKACJI':''].filter(Boolean).join(' '),l.note||'']));
+  const ops=ym=>tbl(['id','data','konto','kwota','tytuł','rodzaj','kategoria','w budżecie','znaczniki','notatka'],S.ledger.filter(l=>perOf(l.date)===ym).sort((a,z)=>a.date.localeCompare(z.date)||(a.id<z.id?-1:1)).map(l=>[l.id,l.date,l.bank,n2(l.amount),l.title,l.type,l.cat||'',l.inB?'tak':'nie',[l.fx?'fx:'+l.fx:'',l.plan?'plan:'+l.plan:'',l.debt?'dług:'+l.debt:'',l.once?'jednorazowe':'',l.imp?'impuls':'',l.rec?`regularna:${l.rec.days}dni`:'',l.split&&l.split.length?'podział:'+l.split.map(q=>`${q.cat}=${n2(q.amount)}`).join('+'):'',l.ins?(l.ins.done?'ubezp:rozliczone':'ubezp:czeka'):'',l.q?'DO WERYFIKACJI':''].filter(Boolean).join(' '),l.note||'']));
   const q=S.ledger.filter(l=>l.q).sort((a,z)=>a.date.localeCompare(z.date));
   L.push('## Operacje do weryfikacji','',tbl(['id','data','konto','kwota','tytuł','notatka'],q.map(l=>[l.id,l.date,l.bank,n2(l.amount),l.title,l.note||''])),
     `## Operacje — bieżący okres (${perLabel(now)})`,'',ops(now),`## Operacje — poprzedni okres (${perLabel(prev)})`,'',ops(prev));

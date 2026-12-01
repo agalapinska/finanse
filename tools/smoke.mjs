@@ -147,6 +147,9 @@ r=await page.evaluate(()=>{
   {const ym=ymNow(),d0=addDays(perStart(ym),-20);S.ledger.push({id:'recL',date:d0,bank:'Revolut',amount:-45.5,title:'Siłownia Fit',note:'',type:'zakup',cat:c,other:'',inB:true,rec:{days:30}});ledSyncAll(S);
     const p1=payments(ym).find(p=>p.key.startsWith('rec:'));res.rec=!!p1&&p1.amount===45.5&&p1.date===addDays(d0,30)&&!p1.paid;togglePay(p1.key,ym);res.recTick=payments(ym).find(p=>p.key===p1.key).paid===true;togglePay(p1.key,ym);
     S.ledger.push({id:'recL2',date:today(),bank:'Revolut',amount:-47,title:'Siłownia Fit',note:'',type:'zakup',cat:c,other:'',inB:true});ledSyncAll(S);const p2=payments(ym).find(p=>p.key===p1.key);res.recAuto=p2.paid&&p2.auto&&p2.amount===47&&togglePay(p1.key,ym)===false&&/Płatności w bieżącym okresie/.test(chatDoc())&&/regularna:30dni/.test(chatDoc())}
+  {const c2=S.categories[1].id,ym=ymNow(),b0=budget(ym),m0=k=>b0.cats.find(x=>x.id===k).manual;S.ledger.push({id:'spL',date:today(),bank:'Revolut',amount:-100,title:'Koszyk',note:'',type:'zakup',cat:c,other:'',inB:true,split:[{cat:c,amount:60,note:'jedzenie'},{cat:c2,amount:40,note:'chemia'}]});ledSyncAll(S);
+    const b1=budget(ym),m1=k=>b1.cats.find(x=>x.id===k).manual,pe=S.expenses.filter(e=>e.lid==='spL');res.split=pe.length===2&&r2(m1(c)-m0(c))===60&&r2(m1(c2)-m0(c2))===40&&pe.every(e=>e.part!=null);
+    ACT.splitClear({id:'spL'});const b2=budget(ym);res.splitOff=S.expenses.filter(e=>e.lid==='spL').length===1&&r2(b2.cats.find(x=>x.id===c).manual-m0(c))===100}
   U.tab='transakcje';U.tx.seg='wnioski';render();res.impCard=document.querySelector('#view').innerHTML.includes('data-chart="imp"');
   U.tab='start';render();return res});
 ok(Object.values(r).every(Boolean),'inwestycje (pozycja, pula, rozdzielenie, wycena, widget w Celach), duplikaty, rata z Historii zamiast odhaczenia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
