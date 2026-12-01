@@ -774,7 +774,7 @@ function defaults(){
       {id:'r6',m:'Apple|Netflix|Spotify|YouTube|HBO|Disney|^Play|Orange|T-Mobile|Vectra|UPC|Opłata za plan',cat:'subs',b:'w'},
       {id:'r7',m:'IKEA|Leroy|Castorama|Jysk|Energa|PGE|Tauron|Enea|PGNiG',cat:'mieszkanie',b:'n'},
       {id:'r8',m:'Allegro|Vinted|AliExpress|Zalando|Temu|Shein|InPost|Empik',cat:'inne',b:'w'},
-    ],learn:{},dismissed:{},quarantine:[],ledger:[],banks:['Revolut'],plans:[],notes:{},checked:{},off:[],offForms:['gotówka','voucher'],inv:{from:today(),pos:[],snaps:[],moves:[],seed:1},accounts:[],incomeCats:['Wynagrodzenie','Zlecenie','Zwrot','Prezent','Inne'],needs:[],
+    ],learn:{},dismissed:{},quarantine:[],ledger:[],banks:['Revolut'],plans:[],notes:{},checked:{},off:[],offForms:['gotówka','voucher'],dupLog:[],inv:{from:today(),pos:[],snaps:[],moves:[],seed:1},accounts:[],incomeCats:['Wynagrodzenie','Zlecenie','Zwrot','Prezent','Inne'],needs:[],
     items:[],expenses:[],months:{},debtEvents:[],goalEvents:[],reservePays:[],history:{},
     goals:{cushion:{cash:0,account:0},jar:{name:'Cel dodatkowy',target:0,balance:0,monthly:0,day:null},assets:[]},
     card:{on:false,name:'',target:0,benefit:0,benefitName:'',period:'month',close:null,due:null,limit:null,debt:'',since:'',quick:true},cardPays:[],
@@ -799,7 +799,7 @@ function ledSyncAll(s){
     l.exp=e.id;e.lid=l.id;e.date=l.date;e.amount=Math.round(a*100)/100;e.cat=inv?'':l.cat;e.note=l.title;if(l.plan)e.plan=l.plan;else delete e.plan;
     if(l.bank)e.bank=l.bank;
     if(inv)e.b='s';else if(!e.b||e.b==='s')e.b=cats.get(l.cat).b||'w';
-    if(l.fx)e.fx=l.fx;else delete e.fx;if(l.k)e.k=l.k;if(l.imp)e.imp=true;else delete e.imp;
+    if(l.fx)e.fx=l.fx;else delete e.fx;if(l.k)e.k=l.k;if(l.imp)e.imp=true;else delete e.imp;if(l.once)e.once=true;else delete e.once;
   }
   if(drop.size)s.expenses=s.expenses.filter(e=>!drop.has(e.id));
   /* Opłaty stałe: suma operacji podpiętych pod pozycję budżetu zastępuje plan w okresie, w którym zapłacono (dwa rachunki w okresie się sumują). */
@@ -847,6 +847,7 @@ function migrate(s){
   s.learn=s.learn||{};s.dismissed=s.dismissed||{};
   if(!Array.isArray(s.ledger))s.ledger=[];if(!Array.isArray(s.banks))s.banks=['Revolut'];
   if(!Array.isArray(s.plans))s.plans=[];s.notes=s.notes||{};s.checked=s.checked||{};
+  if(!Array.isArray(s.dupLog))s.dupLog=[];s.dupLog=s.dupLog.filter(x=>x&&x.id&&x.e&&typeof x.e.amount==='number');
   if(!Array.isArray(s.off))s.off=[];if(!Array.isArray(s.offForms)||!s.offForms.length)s.offForms=['gotówka','voucher'];
   s.off=s.off.filter(o=>o&&o.id&&typeof o.amount==='number'&&typeof o.date==='string');
   if(!Array.isArray(s.accounts))s.accounts=[];if(!Array.isArray(s.incomeCats))s.incomeCats=d.incomeCats;if(!Array.isArray(s.needs))s.needs=[];
@@ -916,10 +917,10 @@ function budget(ym){
     else if(it.type==='res'){c.res+=plan;c.rows.push({it,plan,act:plan,paid:false,est:plan})}
     else{c.varLimit+=plan;c.rows.push({it,plan,act:null})}
   }
-  for(const e of S.expenses)if(perOf(e.date)===ym&&by[e.cat]&&!e.fx)by[e.cat].manual+=e.amount;
+  let once=0;for(const e of S.expenses)if(perOf(e.date)===ym&&by[e.cat]&&!e.fx){if(e.once)once+=e.amount;else by[e.cat].manual+=e.amount}
   /* done = to, co faktycznie oznaczone jako zapłacone; est = done + to, czego jeszcze się spodziewamy w tym okresie */
   const now=ymNow(),pdn=perDays(ym),td=ym===now?dayNum(today())-dayNum(perStart(ym))+1:0;
-  const t={cats,limit:0,fixed:0,res:0,varLimit:0,manual:0,done:0,est:0};
+  const t={cats,limit:0,fixed:0,res:0,varLimit:0,manual:0,done:0,est:0,once:r2(once)}; /* once = wydatki jednorazowe: poza limitami, ale odejmowane od wyniku okresu */
   for(const c of cats){c.spent=c.fixed+c.res+c.manual;c.left=c.limit-c.spent;
     const ve=ym<now?c.manual:ym>now?c.varLimit:Math.max(c.manual,td>=5?c.manual/td*pdn:c.varLimit);
     c.done=r2(c.fixPaid+c.manual);c.est=r2(c.fixEst+c.res+ve);
@@ -1189,7 +1190,7 @@ async function syncCheck(manual){
   }catch(e){SY.err=String(e&&e.message||e)}
   SY.at=Date.now();SY.busy=false;
   if(n){
-    const last=S.sync.last;migrate(S);save();render();
+    const last=S.sync.last;migrate(S);dupAuto();save();render();
     toast(`Od Claude: ${esc(notes.join(' · ')||n+' '+plural(n,'zmiana','zmiany','zmian'))}`,{label:'Cofnij',fn(){S=migrate(JSON.parse(snap));S.sync.last=last;save();render()}});
   }else{
     if(snap&&JSON.stringify(S)!==snap)save(false);
@@ -1352,12 +1353,12 @@ function calcCard(b,ym){
   if(b.limit<=0&&!S.expenses.length)return'';
   const m=M(ym),inc=income(ym),bl=bilans(ym),inYM=e=>perOf(e.date)===ym,j=S.goals.jar,ps=payments(ym);
   const jarPaid=sum(S.goalEvents.filter(e=>e.goal==='jar'&&inYM(e)),e=>e.amount),jar=Math.max(bl.jar,jarPaid);
-  const fixed=b.fixed+b.res,varMax=sum(b.cats,c=>Math.max(c.varLimit,c.manual)),free=r2(inc.total-bl.raty-fixed-jar-varMax);
+  const fixed=b.fixed+b.res,varMax=sum(b.cats,c=>Math.max(c.varLimit,c.manual)),free=r2(inc.total-bl.raty-fixed-jar-varMax-b.once);
   const neg=x=>x>0.004?'−'+zl(x):zl(0);
   const H=(t,v,sub)=>`<div class="cl-h"><span>${t}${sub?`<small>${sub}</small>`:''}</span><span class="num">${v}</span></div>`;
   const R=(name,sub,v,cls,act)=>`<${act?'button':'div'} class="cl ${cls||''}" ${act||''}><span>${name}${sub?`<small>${sub}</small>`:''}</span><span class="v">${v}</span></${act?'button':'div'}>`;
   const diff=(d,lab)=>Math.abs(d)<0.5?'':`<span class="d" style="color:var(--${d>0?'danger':'accent'})">${d>0?'+':'−'}${zl(Math.abs(d),0)} ${lab||''}</span>`;
-  const cnt=id=>S.expenses.filter(e=>inYM(e)&&e.cat===id&&!e.fx).length;
+  const cnt=id=>S.expenses.filter(e=>inYM(e)&&e.cat===id&&!e.fx&&!e.once).length,one=S.expenses.filter(e=>inYM(e)&&cat(e.cat)&&!e.fx&&e.once);
   const nad=S.debtEvents.filter(e=>e.kind==='nadplata'&&inYM(e)),cus=S.goalEvents.filter(e=>e.goal==='cushion'&&inYM(e)),inv=S.ledger.filter(l=>l.type==='inwest'&&inYM(l));
   const ex=S.expenses.filter(e=>inYM(e)&&cat(e.cat)&&!e.fx),led=sum(ex.filter(e=>e.lid),e=>e.amount),off=sum(ex.filter(e=>e.off),e=>e.amount),man=sum(ex.filter(e=>!e.lid&&!e.off),e=>e.amount);
   return`<section class="card calc"><div class="h"><span>Wyliczenie okresu</span><small>${perLabel(ym)}</small></div>
@@ -1375,6 +1376,8 @@ function calcCard(b,ym){
       ${R('Wydatki zmienne',`${n} ${plural(n,'transakcja','transakcje','transakcji')}${hasVar?` · limit ${zl(c.varLimit,0)}`:' · bez limitu'}`,zl(c.manual)+diff(c.manual-c.varLimit,hasVar?'do limitu':'bez limitu'),c.manual>c.varLimit+0.5?'bad':n?'':'mute',n?`data-act="insTx" data-id="${c.id}"`:'')}`}).join('')}
     ${H('Słoik',neg(jar))}
     ${R(esc(j.target>0?j.name:'Cel dodatkowy'),j.target>0?(jarPaid>0?`wpłacono ${zl(jarPaid)}`:j.monthly>0?'do wpłaty w tym okresie':'bez stałej wpłaty'):'nieustawiony',neg(jar),jarPaid>0?'':'mute','data-act="tab" data-tab="cele"')}
+    ${H('Jednorazowe',neg(b.once),'poza limitami kategorii')}
+    ${one.length?one.map(e=>R(esc(e.note||'Wydatek'),`${dLabel(e.date)} · ${esc(cat(e.cat).name)}`,neg(e.amount),'',e.lid?`data-act="ledEdit" data-id="${e.lid}"`:`data-act="expEdit" data-id="${e.id}"`)).join(''):R('Wydatki jednorazowe','brak w tym okresie',zl(0),'mute')}
     <div class="kv total"><span>${free<0?'Brakuje':'Zostaje'}</span><span class="am num" ${free<0?'style="color:var(--danger)"':''}>${zl(free)}</span></div>
     ${H('Odłożone poza rachunkiem',zl(sum(nad,e=>e.amount)+sum(cus,e=>e.amount)+sum(inv,l=>-l.amount)),'nie zmniejsza kwoty powyżej')}
     ${nad.length?nad.map(e=>R('Nadpłata: '+esc(debt(e.debt)?.name||'dług'),dLabel(e.date),zl(e.amount))).join(''):R('Nadpłaty długów','brak w tym okresie',zl(0),'mute')}
@@ -1402,7 +1405,7 @@ function heroCard(b,ym){
   const inc=income(ym),inYM=e=>perOf(e.date)===ym,j=S.goals.jar;
   const jar=Math.max(bl.jar,sum(S.goalEvents.filter(e=>e.goal==='jar'&&inYM(e)),e=>e.amount));
   const saved=r2(sum(S.debtEvents.filter(e=>e.kind==='nadplata'&&inYM(e)),e=>e.amount)+sum(S.goalEvents.filter(e=>e.goal==='cushion'&&inYM(e)),e=>e.amount));
-  const fixed=b.fixed+b.res,varMax=sum(b.cats,c=>Math.max(c.varLimit,c.manual)),free=r2(inc.total-bl.raty-fixed-jar-varMax);
+  const fixed=b.fixed+b.res,varMax=sum(b.cats,c=>Math.max(c.varLimit,c.manual)),free=r2(inc.total-bl.raty-fixed-jar-varMax-b.once);
   const row=(l,v,sub)=>`<div class="kv"><span>${l}${sub?`<small style="display:block">${sub}</small>`:''}</span><span class="am num">${v}</span></div>`;
   return`<section class="card hero ${free<0?'neg':''}">
     <div class="h"><span>${free<0?'Brakuje':'Zostaje'} ${cur?'w tym miesiącu':'— '+ymLabel(ym)}</span>${st==='warn'?'<span class="badge warn">szybsze tempo</span>':''}</div>
@@ -1868,7 +1871,7 @@ function drawCharts(){
     }else if(k==='inv'){
       drawLine(el,invSeries(),{h:180,label:'Wartość portfela inwestycji'});
     }else if(k==='trend'){
-      const rows=[];for(let i=5;i>=0;i--){const ym=ymAdd(U.ym,-i),has=ym>=S.createdYM&&ym<=ymNow();rows.push({label:MIES_S[+ym.slice(5)-1],tip:ymLabel(ym),v:has?budget(ym).spent:0,part:ym===ymNow()})}
+      const rows=[];for(let i=5;i>=0;i--){const ym=ymAdd(U.ym,-i),has=ym>=S.createdYM&&ym<=ymNow();rows.push({label:MIES_S[+ym.slice(5)-1],tip:ymLabel(ym),v:has?budget(ym).spent+budget(ym).once:0,part:ym===ymNow()})}
       drawBars(el,rows,{ref:budget(U.ym).limit,label:'Wydatki w ostatnich 6 miesiącach'});
     }
   }
@@ -2049,7 +2052,8 @@ const ACT={
   ledBulk(){
     const l=ledList(U.ym).filter(x=>LBUD.includes(x.type)&&!x.inB&&cat(x.cat));if(!l.length)return;
     for(const x of l)x.inB=true;ledSyncAll(S);done();
-    toast(`Zaksięgowano w budżecie: ${l.length} ${plural(l.length,'wydatek','wydatki','wydatków')}`,{label:'Cofnij',fn(){for(const x of l)x.inB=false;ledSyncAll(S);done()}});
+    const du=dupAuto();if(du)save();
+    toast(`Zaksięgowano w budżecie: ${l.length} ${plural(l.length,'wydatek','wydatki','wydatków')}${du?` · połączono ${du.n} ${plural(du.n,'duplikat','duplikaty','duplikatów')}`:''}`,{label:'Cofnij',fn(){for(const x of l)x.inB=false;ledSyncAll(S);done()}});
   },
   expNew(){ACT.expEdit({})},
   expEdit(d){
@@ -2059,7 +2063,7 @@ const ACT={
       {k:'cat',label:'Kategoria',type:'select',opts:[...catOpts(),['','— oszczędności (poza budżetem)']],value:e?e.cat:(cat(S.settings.lastCat)?S.settings.lastCat:S.categories[0]?.id),half:1},
       {k:'b',label:'Koszyk',type:'select',opts:[['','wg kategorii'],['n','Potrzeby'],['w','Zachcianki'],['s','Oszczędności']],value:e?.b||'',half:1},
       {k:'note',label:'Opis / sprzedawca',value:e?.note},{k:'date',label:'Data',type:'date',value:e?.date||today(),req:1},
-      {k:'imp',label:'To był impuls',type:'check',value:!!e?.imp},
+      {k:'imp',label:'To był impuls',type:'check',value:!!e?.imp},{k:'once',label:'Jednorazowy — nie licz do limitu kategorii',type:'check',value:!!e?.once},
       ...(S.card.on||e?.card?[{k:'card',label:'Zapłacone kartą kredytową',type:'check',value:e?!!e.card:!!(S.card.on&&S.card.quick)}]:[]),
       ...(S.accounts.length?[{k:'bank',label:'Zapłacono z konta',type:'select',opts:[['','— nie wiem'],...ledBanks().map(b=>[b,b])],value:e?.bank||''}]:[]),
       ...(S.plans.length?[{k:'plan',label:'Plan wydatku',type:'select',opts:[['','— bez planu'],...S.plans.map(x=>[x.id,x.name])],value:e?.plan||''}]:[])],
@@ -2289,10 +2293,19 @@ const ACT={
     sheet({title:'Od kiedy liczyć przelewy',desc:'Przelewy na inwestycje z Historii sprzed tej daty uznaję za uwzględnione już w wartościach pozycji — nie trafiają do puli.',fields:[{k:'from',label:'Licz od dnia',type:'date',value:S.inv.from,req:1}],onSubmit(v){S.inv.from=v.from}});
   },
   dupMerge(d){
-    const e=S.expenses.find(x=>x.id===d.e),l=S.ledger.find(x=>x.id===d.l);if(!e||!l)return;const was={cat:l.cat,note:l.note,plan:l.plan};
-    if(cat(e.cat))l.cat=e.cat;if(e.note&&e.note!==l.title&&!l.note)l.note=e.note;if(e.plan&&!l.plan)l.plan=e.plan;
-    S.expenses=S.expenses.filter(x=>x!==e);ledSyncAll(S);const n=S.expenses.find(x=>x.lid===l.id);if(n){if(e.card)n.card=true;if(e.mood)n.mood=e.mood}
+    const e=S.expenses.find(x=>x.id===d.e),l=S.ledger.find(x=>x.id===d.l);if(!e||!l)return;const was=dupDo(e,l);
     done();toast('Połączono — w budżecie liczy się raz',{label:'Cofnij',fn(){Object.assign(l,was);S.expenses.push(e);ledSyncAll(S);done()}});
+  },
+  dupLog(){
+    const L=[...S.dupLog].reverse();
+    sheet({title:'Połączone automatycznie',desc:`Ta sama kwota wpisana ręcznie i zaksięgowana z wyciągu — zostawiłam operację z wyciągu, a z ręcznego wpisu przeniosłam kategorię i notatkę. Razem ${zl(sum(L,x=>x.e.amount))}.`,submit:'Gotowe',fields:[],
+      extra:L.map(x=>`<div class="kv"><span>${esc(x.title||x.e.note||'Wydatek')}<small style="display:block">ręcznie ${dLabel(x.e.date)}${x.e.note?' · '+esc(x.e.note):''} · połączono ${dLabel(x.at)}</small></span><span class="am num" style="display:flex;align-items:center;gap:8px">${zl(x.e.amount)}<button type="button" class="link" style="font-size:13px" data-act="dupRestore" data-id="${x.id}">przywróć</button></span></div>`).join('')||'<div class="empty">Nic jeszcze nie połączono.</div>',
+      onSubmit(){}});
+  },
+  dupRestore(d){
+    const x=S.dupLog.find(z=>z.id===d.id);if(!x)return;const l=S.ledger.find(z=>z.id===x.l);
+    if(l){for(const k of['cat','note','plan'])l[k]=x.was[k];if(!x.was.imp)delete l.imp;if(!x.was.once)delete l.once;S.dismissed[`dup:${x.e.id}:${l.id}`]=1}
+    S.expenses.push(x.e);S.dupLog=S.dupLog.filter(z=>z!==x);ledSyncAll(S);$('#sheet').close();done();toast('Przywrócono ręczny wpis — to dwa osobne wydatki');
   },
   dupNo(d){S.dismissed[`dup:${d.e}:${d.l}`]=1;done()},
   fixInfo(d){
@@ -2545,7 +2558,7 @@ function syncFixed(ym){const m=M(ym),s={};for(const e of S.expenses)if(e.fx&&per
 /* Wyciąg CSV z Revoluta (Type, Product, Started Date, Completed Date, Description, Amount, Fee, Currency, State, Balance). */
 function expToLed(e){
   const l=e&&e.lid&&S.ledger.find(z=>z.id===e.lid);if(!l)return;
-  l.date=e.date;l.amount=r2(-e.amount);l.plan=e.plan||'';if(e.imp)l.imp=true;else delete l.imp;
+  l.date=e.date;l.amount=r2(-e.amount);l.plan=e.plan||'';if(e.imp)l.imp=true;else delete l.imp;if(e.once)l.once=true;else delete l.once;
   if(e.cat==='')l.type='inwest';else{if(l.type==='inwest')l.type=l.amount>0?'zwrot':'zakup';l.cat=e.cat}
 }
 function importRevolut(text,bank){
@@ -2751,13 +2764,13 @@ function ledRows(ym){
       <span class="hd">${+x.date.slice(8)}<small>${MIES_S[+x.date.slice(5,7)-1]}</small></span>
       <span class="ht"><b>${esc(x.title||LT[x.type])}</b><small>${esc(x.bank||'—')} · ${isPen(x)?'Odsetki karne':LT[x.type]||'?'}${x.other?' → '+esc(x.other):''}${x.incCat?' · '+esc(x.incCat):''}${x.fx&&item(x.fx)?' · opłata stała: '+esc(item(x.fx).name):''}${x.rec?` · co ${x.rec.days} dni`:''}${x.paid?' · zapłacono: '+esc(x.paid):''}${x.ins?(x.ins.done?' · ubezp.: odzyskano '+zl(+x.ins.back||0):' · ubezp.: czeka na zwrot'):''}</small>${x.note?`<small class="hn">„${esc(x.note)}”</small>`:''}</span></button>
       <span class="hc">${bud?`<select data-change="ledCat" data-id="${x.id}" aria-label="Kategoria: ${esc(x.title)}">${opts(x.inB?x.cat:'')}</select>`:''}</span>
-      <span class="ha num">${x.amount>0?'+':''}${zl(x.amount)}<small>${x.q?'do weryfikacji':x.imp?'impuls'+(x.inB&&c?' · '+esc(c.name):''):bud?(x.inB&&c?esc(c.name):'poza budżetem'):''}</small></span></div>`}).join('')||`<div class="empty" style="padding:14px 0">${S.ledger.length?'Brak operacji dla tego widoku.':'Historia jest pusta. Zaimportuj wyciąg CSV z banku albo dodaj operację ręcznie.'}</div>`}
+      <span class="ha num">${x.amount>0?'+':''}${zl(x.amount)}<small>${x.q?'do weryfikacji':x.once&&x.inB?'jednorazowe'+(c?' · '+esc(c.name):''):x.imp?'impuls'+(x.inB&&c?' · '+esc(c.name):''):bud?(x.inB&&c?esc(c.name):'poza budżetem'):''}</small></span></div>`}).join('')||`<div class="empty" style="padding:14px 0">${S.ledger.length?'Brak operacji dla tego widoku.':'Historia jest pusta. Zaimportuj wyciąg CSV z banku albo dodaj operację ręcznie.'}</div>`}
   ${l.length>MAX?`<div class="btns" style="margin:8px 0 10px"><button class="btn sm" data-act="ledMore">Pokaż kolejne (${Math.min(200,l.length-MAX)} z ${l.length-MAX})</button></div>`:''}</section>`;
 }
 function vHistoria(){
   const ym=U.ym,banks=ledBanks(),seg=`<div class="seg wide">${[['ops','Operacje'],['plany',`Plany wydatków${S.plans.length?` (${S.plans.length})`:''}`]].map(([k,l])=>`<button data-act="hSeg" data-s="${k}" aria-pressed="${U.h.seg===k}">${l}</button>`).join('')}</div>`;
   if(U.h.seg==='plany')return seg+vPlany();
-  return`${seg}${dupCard()}<div class="txbar"><label class="search">${ico('search',20)}<input id="hQ" data-h="q" placeholder="Szukaj: tytuł, notatka, bank, kategoria" autocomplete="off" aria-label="Szukaj w historii" value="${esc(U.h.q)}"></label>
+  return`${seg}${dupCard()}${S.dupLog.length?`<div class="meta" style="margin:0 0 10px"><button class="link" data-act="dupLog">Połączone automatycznie: ${S.dupLog.length} ${plural(S.dupLog.length,'duplikat','duplikaty','duplikatów')}</button></div>`:''}<div class="txbar"><label class="search">${ico('search',20)}<input id="hQ" data-h="q" placeholder="Szukaj: tytuł, notatka, bank, kategoria" autocomplete="off" aria-label="Szukaj w historii" value="${esc(U.h.q)}"></label>
     <button class="btn primary" data-act="ledAdd" aria-label="Dodaj operację">${ico('plus',20)}</button></div>
   <div class="fchips">${LF.map(([k,l])=>`<button class="fchip" data-act="ledF" data-f="${k}" aria-pressed="${U.h.f===k}">${l}${k==='q'&&S.ledger.some(x=>x.q)?` (${S.ledger.filter(x=>x.q).length})`:''}</button>`).join('')}</div>
   <div class="fchips"><select class="fchip" data-change="ledYm" aria-label="Miesiąc"><option value="">Wszystkie miesiące</option>${[...new Set(S.ledger.map(x=>x.date.slice(0,7)))].sort().reverse().map(m=>`<option value="${m}" ${U.h.ym===m?'selected':''}>${ymLabel(m)}</option>`).join('')}</select>
@@ -2788,7 +2801,7 @@ function estimateNext(){
   return{ym,fix:r2(fix),vari:r2(vari),raty,total:r2(fix+vari+raty)};
 }
 function periodFoot(){
-  const now=ymNow(),p=ymAdd(now,-1),b=budget(p),raty=ratySum(p),spent=b.spent+raty,left=income(p).total-spent,e=estimateNext();
+  const now=ymNow(),p=ymAdd(now,-1),b=budget(p),raty=ratySum(p),spent=b.spent+b.once+raty,left=income(p).total-spent,e=estimateNext();
   return`<section class="card footsum"><div class="h">Poprzedni i następny okres</div>
     <div class="fs"><div><small>Poprzedni · ${perLabel(p)}</small><b class="num">${zl(spent,0)}</b><span>wydano · ${left>=0?'zostało':'zabrakło'} <strong>${zl(Math.abs(left),0)}</strong></span></div>
     <div><small>Następny · ${perLabel(e.ym)}</small><b class="num">${zl(e.total,0)}</b><span>szacunek: raty ${zl(e.raty,0)} · stałe ${zl(e.fix,0)} · zmienne ${zl(e.vari,0)}</span></div></div>
@@ -2869,7 +2882,7 @@ function ledForm(l){
 function composer(l,st){
   const banks=ledBanks(),n=!l,fix=S.items.filter(i=>i.type==='fix'),MOVE=['wlasny','wewn','dlug','inwest'];
   const loose=S.debts.filter(d=>!S.accounts.some(a=>a.debt===d.id)); /* karty i kredyty, które nie mają jeszcze konta na liście */
-  const v=st||(l?{kind:l.amount>0?'wpl':MOVE.includes(l.type)?'prz':'wyd',amount:fmtIn(Math.abs(l.amount)),bank:l.bank||'',who:l.amount>0||MOVE.includes(l.type)?(l.amount<0&&l.debt&&debt(l.debt)&&!accByName(l.other)?(S.accounts.find(a=>a.debt===l.debt)||{}).name||'d:'+l.debt:(l.other||'')):(l.title||''),note:l.note||'',cat:l.inB===false&&!l.fx?'':(l.cat||''),fx:l.fx||'',plan:l.plan||'',inc:l.incCat||'',imp:!!l.imp,date:l.date}
+  const v=st||(l?{kind:l.amount>0?'wpl':MOVE.includes(l.type)?'prz':'wyd',amount:fmtIn(Math.abs(l.amount)),bank:l.bank||'',who:l.amount>0||MOVE.includes(l.type)?(l.amount<0&&l.debt&&debt(l.debt)&&!accByName(l.other)?(S.accounts.find(a=>a.debt===l.debt)||{}).name||'d:'+l.debt:(l.other||'')):(l.title||''),note:l.note||'',cat:l.inB===false&&!l.fx?'':(l.cat||''),fx:l.fx||'',plan:l.plan||'',inc:l.incCat||'',imp:!!l.imp,once:!!l.once,date:l.date}
     :{kind:'wyd',amount:'',bank:U.h.bank||S.settings.lastBank||banks[0]||'',who:'',note:'',cat:'',fx:'',plan:U.h.plan||'',inc:'',date:U.ym===ymNow()?today():perStart(U.ym)});
   if(v.planOn==null)v.planOn=!!v.plan;
   const K={wyd:['z','u','sprzedawca lub odbiorca'],prz:['z','do','konto docelowe'],wpl:['na','od','od kogo']}[v.kind];
@@ -2906,6 +2919,7 @@ function composer(l,st){
       ${v.kind==='wyd'?`<div><span>kategoria</span>${v.catNew!=null?txt('catNew',v.catNew,'nazwa nowej kategorii','aria-label="Nowa kategoria"')+back('cat'):`<select class="pill" name="cat" aria-label="Kategoria"><option value="">poza budżetem</option>${S.categories.map(c=>`<option value="${c.id}" ${c.id===v.cat?'selected':''}>${esc(c.name)}</option>`).join('')}</select><button type="button" class="link" data-catnew>+ dodaj</button>`}</div>
       ${fix.length?`<div><span>opłata stała</span><select class="pill" name="fx" aria-label="Opłata stała"><option value="">— nie dotyczy</option>${fix.map(i=>`<option value="${i.id}" ${i.id===v.fx?'selected':''}>${esc(i.name)}</option>`).join('')}</select><button type="button" class="link" data-fxinfo ${v.fx?'':'hidden'}>cena</button></div>`:''}`:''}
       ${v.kind==='wpl'?`<div><span>rodzaj</span>${v.incNew!=null?txt('incNew',v.incNew,'nazwa nowego rodzaju','aria-label="Nowy rodzaj dochodu"')+back('inc'):`<select class="pill" name="inc" aria-label="Rodzaj dochodu"><option value="">— bez rodzaju</option>${S.incomeCats.map(c=>`<option ${c===v.inc?'selected':''}>${esc(c)}</option>`).join('')}</select><button type="button" class="link" data-incnew>+ dodaj</button>`}</div>`:''}
+      ${v.kind==='wyd'?`<div><span>jednorazowy</span><label class="tog"><input type="checkbox" name="once" ${v.once?'checked':''}>nie licz do limitu kategorii</label></div>`:''}
       ${v.kind==='wyd'?`<div><span>impuls</span><label class="tog imp"><input type="checkbox" name="imp" ${v.imp?'checked':''}>to był zakup pod wpływem impulsu</label></div>`:''}
       ${v.kind!=='wpl'?`<div><span>plan</span><label class="tog"><input type="checkbox" name="planOn" ${v.planOn?'checked':''}>dodaj do planu wydatku</label></div>
       <div data-planrow ${v.planOn?'':'hidden'}><span>który plan</span><select class="pill" name="plan" aria-label="Plan wydatku"><option value="">wybierz plan</option>${S.plans.map(p=>`<option value="${p.id}" ${p.id===v.plan?'selected':''}>${esc(p.name)}</option>`).join('')}<option value="+">+ nowy plan…</option></select></div>`:''}
@@ -2914,7 +2928,7 @@ function composer(l,st){
     <p class="e" id="cmpErr" hidden></p>
     <footer><button type="button" class="btn ghost" data-close>Anuluj</button><button class="btn primary" type="submit">${n?'Dodaj':'Zweryfikowałam'}</button></footer></form>`;
   const f=$('form',dlg),val=k=>f.elements[k]?f.elements[k].value:undefined;
-  const read=()=>({kind:v.kind,amount:f.amount.value,bank:val('bank')??v.bank,bankNew:val('bankNew')??null,who:val('who')??v.who,whoNew:val('whoNew')??null,note:f.note.value,cat:val('cat')??v.cat,catNew:val('catNew')??null,fx:val('fx')??v.fx,inc:val('inc')??v.inc,incNew:val('incNew')??null,plan:val('plan')??v.plan,planOn:f.planOn?f.planOn.checked:v.planOn,imp:f.imp?f.imp.checked:!!v.imp,date:f.date.value});
+  const read=()=>({kind:v.kind,amount:f.amount.value,bank:val('bank')??v.bank,bankNew:val('bankNew')??null,who:val('who')??v.who,whoNew:val('whoNew')??null,note:f.note.value,cat:val('cat')??v.cat,catNew:val('catNew')??null,fx:val('fx')??v.fx,inc:val('inc')??v.inc,incNew:val('incNew')??null,plan:val('plan')??v.plan,planOn:f.planOn?f.planOn.checked:v.planOn,imp:f.imp?f.imp.checked:!!v.imp,once:f.once?f.once.checked:!!v.once,date:f.date.value});
   const re=o=>composer(l,Object.assign(read(),o));
   for(const b of $$('[data-kind]',f))b.onclick=()=>{const k=b.dataset.kind,x=read();re({kind:k,who:k==='prz'||v.kind==='prz'?'':x.whoNew??x.who,whoNew:null})};
   for(const b of $$('[data-back]',f))b.onclick=()=>re({[b.dataset.back+'New']:null});
@@ -2953,7 +2967,7 @@ function composer(l,st){
       Object.assign(o,{amount:r2(-amt),other:same?(l.other||who):who,title:same?l.title:`Przelew na ${who}`,type:t,cat:'',inB:t==='inwest'})}
     else Object.assign(o,{amount:r2(amt),other:who,title:l&&l.amount>0?l.title:`Wpływ od ${who}`,type:l&&l.amount>0?l.type:ownBank(who)?'wplywwl':'wplyw',cat:l&&l.amount>0?l.cat||'':'',inB:l&&l.amount>0?!!l.inB:false,plan:'',incCat:inc});
     let row=l;if(l){if(x.kind==='wyd'&&!o.fx)delete l.fx;Object.assign(l,o)}else{row=Object.assign({id:'l'+uid()},o);S.ledger.push(row)}
-    if(x.kind==='wyd'&&x.imp)row.imp=true;else delete row.imp;
+    if(x.kind==='wyd'&&x.imp)row.imp=true;else delete row.imp;if(x.kind==='wyd'&&x.once)row.once=true;else delete row.once;
     if(x.kind==='prz'&&debtId){
       if(!same)ledSetDebt(row,debtId,row.dkind||'nadplata');
       else{if(!row.debt&&row.type==='dlug')row.debt=debtId;if(row.dev&&(was.a!==row.amount||was.d!==row.date))ledSetDebt(row,row.debt,row.dkind||'nadplata')}
@@ -3045,14 +3059,33 @@ function impCard(ym){
     <div class="btns"><button class="btn sm" data-act="verGo" data-f="imp">Pokaż w Historii</button></div></section>`;
 }
 /* ---------- możliwe duplikaty: ten sam wydatek wpisany ręcznie i zaksięgowany z wyciągu ---------- */
+const dupTok=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').split(/[^a-z0-9]+/).filter(w=>w.length>=3);
+/* Para = wydatek wpisany ręcznie + ta sama kwota zaksięgowana z wyciągu w odstępie do 3 dni.
+   sure = jednoznaczna (po jednym kandydacie z każdej strony) i dodatkowo: kwota „nieokrągła”, zgodna nazwa albo ten sam dzień i kategoria. */
 function dupPairs(){
   const by=new Map();for(const e of S.expenses)if(!e.lid&&!e.off&&!e.src&&e.amount>0){const k=Math.round(e.amount*100);(by.get(k)||by.set(k,[]).get(k)).push(e)}
-  const out=[],used=new Set();if(!by.size)return out;
+  const out=[],used=new Set(),hit=new Map(),raw=[];if(!by.size)return out;
   for(const l of S.ledger){if(!l.exp||l.amount>=0||!LBUD.includes(l.type))continue;
     const c=by.get(Math.round(-l.amount*100));if(!c)continue;const dn=dayNum(l.date);
-    const e=c.find(e=>!used.has(e.id)&&Math.abs(dayNum(e.date)-dn)<=3&&!S.dismissed[`dup:${e.id}:${l.id}`]);
-    if(e){used.add(e.id);out.push({e,l})}}
+    const cs=c.filter(e=>Math.abs(dayNum(e.date)-dn)<=3&&!S.dismissed[`dup:${e.id}:${l.id}`]);if(!cs.length)continue;
+    for(const e of cs)hit.set(e.id,(hit.get(e.id)||0)+1);raw.push({l,cs})}
+  for(const{l,cs}of raw){const e=cs.find(e=>!used.has(e.id));if(!e)continue;used.add(e.id);
+    const txt=dupTok(`${l.title} ${l.note||''} ${l.other||''}`).join(' '),round=Math.round(e.amount*100)%500===0;
+    out.push({e,l,sure:cs.length===1&&hit.get(e.id)===1&&(!round||dupTok(e.note).some(w=>txt.includes(w))||(e.date===l.date&&e.cat===l.cat))})}
   return out;
+}
+function dupDo(e,l){
+  const was={cat:l.cat,note:l.note,plan:l.plan,imp:l.imp,once:l.once};
+  if(cat(e.cat))l.cat=e.cat;if(e.note&&e.note!==l.title&&!l.note)l.note=e.note;if(e.plan&&!l.plan)l.plan=e.plan;if(e.imp)l.imp=true;if(e.once)l.once=true;
+  S.expenses=S.expenses.filter(x=>x!==e);ledSyncAll(S);const n=S.expenses.find(x=>x.lid===l.id);if(n){if(e.card)n.card=true;if(e.mood)n.mood=e.mood;if(e.sw)n.sw=true}
+  return was;
+}
+/* Pewne duplikaty czyszczą się same; każdy trafia do dziennika (S.dupLog), z którego da się go przywrócić. */
+function dupAuto(){
+  let n=0,sm=0;
+  for(const{e,l,sure}of dupPairs()){if(!sure)continue;const was=dupDo(e,l);S.dupLog.push({id:uid(),at:today(),e,l:l.id,title:l.title,was});n++;sm+=e.amount}
+  if(S.dupLog.length>200)S.dupLog=S.dupLog.slice(-200);
+  return n?{n,sum:r2(sm)}:null;
 }
 function dupCard(){
   const ps=dupPairs();if(!ps.length)return'';
@@ -3154,6 +3187,7 @@ function notifs(){
   for(const a of S.accounts){const st=accStat(a);if(st.penEst>0)out.push({tone:'bad',t:`${a.name}: rosną odsetki karne`,d:`szacunek ok. ${zl(st.penEst)} — rata po terminie`,act:'tab',tab:'ustawienia'})}
   const q=S.ledger.filter(l=>l.q).length+S.quarantine.length;if(q)out.push({tone:'info',t:`${q} ${plural(q,'pozycja czeka','pozycje czekają','pozycji czeka')} na weryfikację`,d:'operacje oznaczone na bursztynowo',act:'verGo',f:'q'});
   const pend=S.ledger.filter(l=>l.ins&&!l.ins.done);if(pend.length)out.push({tone:'info',t:`Ubezpieczenia: ${pend.length} ${plural(pend.length,'wydatek czeka','wydatki czekają','wydatków czeka')} na zwrot`,d:zl(sum(pend,l=>-l.amount)),act:'txSeg',s:'ubezp'});
+  const dl=S.dupLog.filter(x=>dayNum(today())-dayNum(x.at)<=14);if(dl.length)out.push({tone:'info',t:`Połączono automatycznie ${dl.length} ${plural(dl.length,'duplikat','duplikaty','duplikatów')}`,d:`${zl(sum(dl,x=>x.e.amount))} mniej w budżecie — ręczny wpis i ten sam z wyciągu`,act:'dupLog'});
   const dp=dupPairs().length;if(dp)out.push({tone:'warn',t:`${dp} ${plural(dp,'możliwy duplikat','możliwe duplikaty','możliwych duplikatów')} w budżecie`,d:'ta sama kwota wpisana ręcznie i z wyciągu',act:'tab',tab:'historia'});
   if(invStale())out.push({tone:'info',t:'Inwestycje: czas na comiesięczną aktualizację wartości',d:invLast()?`ostatnia wycena z ${dLabel(invLast())}`:'pozycje nie mają jeszcze wyceny',act:'tab',tab:'inwestycje'});
   const ipl=invPool().left;if(ipl>0.005&&S.inv.pos.length)out.push({tone:'info',t:`Inwestycje: ${zl(ipl,0)} czeka na rozdzielenie`,d:'przelewy z Historii, których nie przypisałaś do pozycji',act:'tab',tab:'inwestycje'});
@@ -3283,7 +3317,7 @@ function navEdges(){const n=$('#nav');n.classList.toggle('more-l',n.scrollLeft>4
 $('#nav').addEventListener('scroll',navEdges,{passive:true});
 const h0=location.hash.slice(1);if(VIEWS[h0])U.tab=h0;
 U.hint=U.tab==='start'; /* podpowiedź o wczytaniu pliku: tylko przy wejściu do aplikacji */
-save(false);render();Promise.resolve(cloudSync()).finally(()=>{if(autoPay()){save();render()}});syncCheck();
+save(false);render();Promise.resolve(cloudSync()).finally(()=>{const a=autoPay(),du=dupAuto();if(a||du){save();render()}if(du)toast(`Połączono ${du.n} ${plural(du.n,'duplikat','duplikaty','duplikatów')} (${zl(du.sum)}) — w budżecie liczą się raz`,{label:'Pokaż',fn(){ACT.dupLog()}})});syncCheck();
 /* Na żywo: gdy aplikacja jest na ekranie, co 20 s sprawdza drugie urządzenie, a co minutę paczki od Claude. */
 let _tick=0;setInterval(()=>{if(document.hidden)return;cloudSync();if(++_tick%3===0)syncCheck()},20000);
 </script>

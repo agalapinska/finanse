@@ -79,8 +79,8 @@ r=await page.evaluate(()=>{
   const lab=perLabel('2026-11')==='10 lis – 9 gru';S.settings.periodDay=1;U.ym=ymNow();render();
   return a&&b&&c&&lab&&perOf('2026-12-05')==='2026-12'});
 ok(r,'okres rozliczeniowy od 10.: daty trafiają do właściwego okresu, płatności po kolei');
-await page.evaluate(()=>{S.expenses.push({id:'big1',ts:1,date:today(),amount:431111111,cat:S.categories[0].id,note:'pomyłka',rev:true,b:'n'},{id:'str1',ts:2,date:today(),amount:'12,5',cat:S.categories[0].id,note:'tekst',rev:true,b:'n'});save()});await page.reload();
-s=await S();ok(!s.expenses.some(e=>e.id==='big1')&&s.quarantine.some(e=>e.id==='big1')&&s.expenses.find(e=>e.id==='str1').amount===12.5,'kwota-pomyłka odłożona na bok, kwota tekstowa zamieniona na liczbę');
+await page.evaluate(()=>{S.expenses.push({id:'big1',ts:1,date:today(),amount:431111111,cat:S.categories[0].id,note:'pomyłka',rev:true,b:'n'},{id:'str1',ts:2,date:today(),amount:'13,5',cat:S.categories[0].id,note:'tekst',rev:true,b:'n'});save()});await page.reload();
+s=await S();ok(!s.expenses.some(e=>e.id==='big1')&&s.quarantine.some(e=>e.id==='big1')&&s.expenses.find(e=>e.id==='str1').amount===13.5,'kwota-pomyłka odłożona na bok, kwota tekstowa zamieniona na liczbę');
 r=await page.evaluate(()=>{U.tab='start';render();const shown=!!document.querySelector('[data-act=quarDel]');ACT.quarDel({id:'big1'});return shown&&!S.quarantine.length&&insights().every(x=>!/431/.test(x.title))});
 ok(r,'odłożony wpis widać na Starcie i da się go usunąć');
 r=await page.evaluate(()=>{
@@ -126,6 +126,11 @@ r=await page.evaluate(()=>{
   const c=S.categories[0].id;S.ledger.push({id:'dupL',date:today(),bank:'Revolut',amount:-77.7,title:'Sklep',note:'',type:'zakup',cat:c,other:'',inB:true});ledSyncAll(S);
   S.expenses.push({id:'dupE',ts:1,date:today(),amount:77.7,cat:c,note:'sklep',rev:true});const n=S.expenses.length;
   res.dup=dupPairs().some(x=>x.e.id==='dupE'&&x.l.id==='dupL');ACT.dupMerge({e:'dupE',l:'dupL'});res.merge=S.expenses.length===n-1&&!dupPairs().some(x=>x.l.id==='dupL');
+  S.ledger.push({id:'dupL2',date:today(),bank:'Revolut',amount:-61.37,title:'Apteka Zdrowie',note:'',type:'zakup',cat:c,other:'',inB:true},{id:'dupL3',date:today(),bank:'Revolut',amount:-50,title:'Kwiaciarnia',note:'',type:'zakup',cat:S.categories[1].id,other:'',inB:true});ledSyncAll(S);
+  S.expenses.push({id:'dupE2',ts:2,date:today(),amount:61.37,cat:c,note:'leki',rev:true},{id:'dupE3',ts:3,date:iso(new Date(Date.now()-2*864e5)),amount:50,cat:c,note:'obiad',rev:true});
+  const pp=dupPairs(),au=dupAuto();res.auto=pp.find(x=>x.e.id==='dupE2').sure===true&&pp.find(x=>x.e.id==='dupE3').sure===false&&!!au&&au.n===1&&!S.expenses.some(e=>e.id==='dupE2')&&S.expenses.some(e=>e.id==='dupE3')&&S.dupLog.length===1;
+  ACT.dupRestore({id:S.dupLog[0].id});res.restore=S.expenses.some(e=>e.id==='dupE2')&&!S.dupLog.length&&!dupPairs().some(x=>x.e.id==='dupE2');S.expenses=S.expenses.filter(e=>!['dupE2','dupE3'].includes(e.id));
+  const ol=S.ledger.find(l=>l.id==='dupL3'),m0=budget(ymNow()).cats.find(k=>k.id===ol.cat).manual;ol.once=true;ledSyncAll(S);const b2=budget(ymNow());res.once=r2(m0-b2.cats.find(k=>k.id===ol.cat).manual)===50&&b2.once>=50&&/Jednorazowe/.test(calcCard(b2,ymNow()));
   const d=S.debts.find(x=>x.payment>0&&x.balance>300),ym=ymNow();
   if(d){const e0=rataEv(d.id,ym);if(e0)delDebtEvent(e0.id);const nad=()=>S.debtEvents.filter(e=>e.debt===d.id&&e.kind==='nadplata').length,n0=nad();
     togglePay('d:'+d.id,ym);const l={id:'rataL',date:today(),bank:'Revolut',amount:-d.payment,title:'Rata',note:'',type:'przelew',cat:'',other:'',inB:false};S.ledger.push(l);ledSetDebt(l,d.id,'rata');

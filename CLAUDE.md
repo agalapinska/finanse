@@ -98,6 +98,12 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 
 `calcCard(b,ym)` to zawsze rozwinięta, pełna lista dla okresu z nagłówka: każdy wpływ, każda rata, każda kategoria i każda pozycja budżetu (także zerowa), słoik, wynik oraz to, co odłożone poza rachunkiem (nadpłaty, poduszka, inwestycje). Liczby muszą zgadzać się z licznikiem w `heroCard` (ten sam wzór na `free`). Nowy rodzaj pozycji w modelu = nowy wiersz tutaj; nie chowaj tej listy w `<details>` — użytkowniczka chce ją widzieć w całości co miesiąc.
 
+## Jednorazowe i automatyczne czyszczenie duplikatów
+
+- Wydatek jednorazowy: `l.once` / `e.once` (kopiowane jak `imp`). `budget()` nie dolicza go do `manual` kategorii (nie psuje limitów), tylko do `b.once`; licznik na Starcie i „Wyliczenie okresu” odejmują `b.once` osobnym wierszem „Jednorazowe”.
+- `dupAuto()` po starcie (po synchronizacji), po paczce od Claude i po „Zaksięguj wszystkie” łączy pary z `dupPairs()` oznaczone `sure`: jednoznaczne (po jednym kandydacie z każdej strony) i dodatkowo z nieokrągłą kwotą, zgodną nazwą albo tym samym dniem i kategorią. Każde połączenie trafia do `S.dupLog` (`{id,at,e,l,title,was}`) i da się je przywrócić (`dupRestore`, zapisuje też `S.dismissed`, żeby para nie wróciła). Niepewne pary zostają w karcie „Możliwe duplikaty”.
+- W danych z wyciągów wysłanych paczkami (r26-0001…r26-1016) nie ma zdublowanych operacji — sprawdzone 2026-12-01; identycznie wyglądające wiersze mają różne salda (`k`).
+
 ## Wygląd (warstwa v3)
 
 - Bazą jest ciemny motyw (`settings.theme:'dark'`, jednorazowe przełączenie przez `themeV`); jasny nadal działa i każdą zmianę stylu trzeba sprawdzić w obu.
