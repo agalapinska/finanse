@@ -148,6 +148,7 @@ Operacja z `l.rec={days}` (pole „regularna” w formularzu operacji albo „Re
 - Każda zakładka ma własny akcent: zmienne `--h-<zakładka>` (osobne wartości dla jasnego i ciemnego), a `render()` ustawia `html[data-tab]`, które podstawia je pod `--accent`. Komponenty korzystają wyłącznie z `--accent` — nie wpisuj kolorów zakładek na sztywno. Bursztyn (`--warn*`, „do weryfikacji”) i czerwień (`--danger*`) są zarezerwowane dla stanów. Nowa zakładka = nowa zmienna `--h-…`, reguła `html[data-tab=…]` i `.nav button[data-tab=…]{--tc}`.
 - Stałe elementy języka: poświata strony i pierwszej karty w kolorze zakładki, kropka akcentu przed tytułem karty, paski postępu z segmentów (`.bar`), przyciski-pigułki, pływająca szklana nawigacja (na telefonie same ikony, podpis tylko przy aktywnej), łuk z segmentów `gauge()` na Starcie.
 - Okna (`<dialog id="sheet">`, jedyne w aplikacji) wysuwają się od dołu animacją `sheetUp` z lekkim przebiciem; na szerokim ekranie `sheetPop`. Zamknięcie jest natychmiastowe celowo — wiele akcji zamyka okno i od razu otwiera następne.
+- Karta „Budżet” ma łagodne, gładkie paski (`.bar.soft`) w kolorze kategorii z procentem i „kwota / limit”; segmentowe paski zostają w pozostałych miejscach.
 - Style tej warstwy są na końcu `<style>` (od komentarza „Warstwa wizualna v3”) i nadpisują wcześniejsze reguły — dopisuj tam, nie wyżej.
 
 ## Karta kredytowa

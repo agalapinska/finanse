@@ -705,6 +705,21 @@ dialog[open]::backdrop{animation:backIn .32s ease both}
   dialog[open]{animation:sheetPop .4s cubic-bezier(.2,.9,.25,1) both}
   @keyframes sheetPop{0%{transform:translateY(56px) scale(.96);opacity:0}60%{transform:translateY(-4px) scale(1.008);opacity:1}100%{transform:none}}
 }
+/* Budżet: łagodny, gładki pasek w kolorze kategorii, procent i kwota / limit */
+details.cat summary.bc{display:flex;align-items:center;gap:14px;padding:14px 0}
+.bc-main{flex:1;min-width:0}
+.bc-top{display:flex;align-items:center;gap:8px;min-width:0}
+.bc-top b{font-weight:650;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-dot{flex:none;width:10px;height:10px;border-radius:3px}
+.bc-bar{display:flex;align-items:center;gap:10px;margin-top:8px}
+.bc-bar .bar{flex:1;margin-top:0}
+.bc-pct{flex:none;width:44px;text-align:right;font-size:13px;color:var(--text-2)}
+.bc-am{flex:none;min-width:98px;text-align:right;display:grid;gap:1px}
+.bc-am b{font-size:16px;font-weight:700}.bc-am small{font-size:12.5px}
+.bc .meta{margin-top:6px;font-size:12.5px}
+.bar.soft{height:8px;border-radius:99px;background:color-mix(in srgb,var(--text) 12%,transparent)}
+.bar.soft i{border-radius:99px;background-image:none}
+.bar.soft b{top:-4px;bottom:-4px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -1728,11 +1743,12 @@ function bilansCard(ym){
 }
 function budgetCard(b,ym){
   return`<section class="card"><div class="h"><span>Budżet</span><small>wydano ${zl(b.done,0)} z ${zl(b.limit,0)} (szac. ${zl(b.est,0)})</small></div>
-  ${b.cats.map(c=>{const over=c.limit>0&&c.done>c.limit+0.005,p=c.limit>0?clamp(c.done/c.limit,0,1):c.done>0?1:0,pe=c.limit>0?clamp(c.est/c.limit,0,1):null;
-    return`<details class="cat" data-open="cat:${c.id}" ${U.open.has('cat:'+c.id)?'open':''}><summary>
-      <div class="cs"><b>${esc(c.name)}</b><span class="am num">${zl(c.done,0)} <small>(${zl(c.est,0)})</small></span></div>
-      <div class="bar ${over?'bad':''}"><i style="width:${p*100}%"></i>${pe!=null&&c.est>c.done+0.5?`<b style="left:${pe*100}%" title="Szacowane na koniec okresu"></b>`:''}</div>
-      <div class="meta" style="margin-top:6px">założone ${zl(c.limit,0)} · wydano ${zl(c.done,0)} <span>(szacowane ${zl(c.est,0)})</span>${over?`<span style="display:block;color:var(--danger);font-weight:600">ponad założenie o ${zl(c.done-c.limit,0)}</span>`:c.limit>0&&c.est>c.limit+0.5?`<span style="display:block;color:var(--warn);font-weight:600">szacunek ponad założenie o ${zl(c.est-c.limit,0)}</span>`:''}</div></summary>
+  ${b.cats.map((c,ci)=>{const over=c.limit>0&&c.done>c.limit+0.005,p=c.limit>0?clamp(c.done/c.limit,0,1):c.done>0?1:0,pe=c.limit>0?clamp(c.est/c.limit,0,1):null,pct=c.limit>0?Math.round(c.done/c.limit*100):null;
+    return`<details class="cat" data-open="cat:${c.id}" ${U.open.has('cat:'+c.id)?'open':''}><summary class="bc">
+      <div class="bc-main"><div class="bc-top"><i class="bc-dot" style="background:${CC(ci)}"></i><b>${esc(c.name)}</b>${over?'<span class="badge bad">PONAD</span>':''}</div>
+        <div class="bc-bar"><div class="bar soft"><i style="width:${p*100}%;background:${CC(ci)}"></i>${pe!=null&&c.est>c.done+0.5?`<b style="left:${pe*100}%" title="Szacowane na koniec okresu"></b>`:''}</div><span class="bc-pct num">${pct!=null?pct+'%':'—'}</span></div>
+        ${over?`<div class="meta" style="color:var(--danger);font-weight:600">ponad założenie o ${zl(c.done-c.limit,0)}</div>`:c.limit>0&&c.est>c.limit+0.5?`<div class="meta" style="color:var(--warn);font-weight:600">szacunek na koniec okresu ${zl(c.est,0)} — ponad założenie o ${zl(c.est-c.limit,0)}</div>`:c.est>c.done+0.5?`<div class="meta">szacunek na koniec okresu ${zl(c.est,0)}</div>`:''}</div>
+      <div class="bc-am num"><b>${zl(c.done,0)}</b><small>${c.limit>0?'/ '+zl(c.limit,0):'bez limitu'}</small></div></summary>
       <div class="items">${c.rows.map(({it,plan,act,paid,est})=>{
         const fs=it.type==='fix'?fixStat(it.id):null,tp=(it.type==='fix'?'stały':it.type==='res'?'rezerwa':'limit')+(fs&&fs.n?` · śr. ${zl(fs.avg,0)} z ${fs.n} ${plural(fs.n,'okresu','okresów','okresów')}`:'');
         const chg=it.nextAmount!=null&&validYM(it.nextFrom)&&ym<it.nextFrom?` → ${zl(it.nextAmount)} od ${dLabel(perStart(it.nextFrom))}${it.amount>0?` (${it.nextAmount>=it.amount?'+':'−'}${fmt(Math.abs(it.nextAmount/it.amount-1)*100,0)}%)`:''}`:'';
