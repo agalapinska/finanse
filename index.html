@@ -455,6 +455,12 @@ button.card.plan{display:block;width:100%;text-align:left}
 .need.warn{box-shadow:inset 4px 0 0 var(--warn-fill);padding-left:12px}
 .nav{grid-template-columns:repeat(7,1fr)}
 .nav button{font-size:10px;letter-spacing:-.01em}
+/* 8 zakładek: na wąskim ekranie pasek przewija się w bok, ucięta zakładka pokazuje, że jest ciąg dalszy */
+@media (max-width:1099.98px){
+.nav{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav button{flex:1 0 56px;font-size:10.5px}
+}
 .ib{position:relative}
 .ib .dot{position:absolute;top:9px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--warn-fill)}
 .thm{display:none}
@@ -567,6 +573,7 @@ function parseAmt(s){
 }
 const ICON={
   home:'<path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/>',
+  inv:'<path d="M3.5 20h17"/><path d="m4.5 15.5 4.5-4.5 3.5 3.5 7-8"/><path d="M15.5 6.5h4v4"/>',
   budget:'<rect x="3" y="5.5" width="18" height="14" rx="3"/><path d="M3 10h18M15.5 15h2.5"/>',
   debt:'<path d="m3 7 6 6 4-4 8 8"/><path d="M21 11v6h-6"/>',
   goal:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>',
@@ -600,7 +607,7 @@ function defaults(){
       {id:'r6',m:'Apple|Netflix|Spotify|YouTube|HBO|Disney|^Play|Orange|T-Mobile|Vectra|UPC|Opłata za plan',cat:'subs',b:'w'},
       {id:'r7',m:'IKEA|Leroy|Castorama|Jysk|Energa|PGE|Tauron|Enea|PGNiG',cat:'mieszkanie',b:'n'},
       {id:'r8',m:'Allegro|Vinted|AliExpress|Zalando|Temu|Shein|InPost|Empik',cat:'inne',b:'w'},
-    ],learn:{},dismissed:{},quarantine:[],ledger:[],banks:['Revolut'],plans:[],notes:{},checked:{},off:[],offForms:['gotówka','voucher'],accounts:[],incomeCats:['Wynagrodzenie','Zlecenie','Zwrot','Prezent','Inne'],needs:[],
+    ],learn:{},dismissed:{},quarantine:[],ledger:[],banks:['Revolut'],plans:[],notes:{},checked:{},off:[],offForms:['gotówka','voucher'],inv:{from:today(),pos:[],snaps:[],moves:[],seed:1},accounts:[],incomeCats:['Wynagrodzenie','Zlecenie','Zwrot','Prezent','Inne'],needs:[],
     items:[],expenses:[],months:{},debtEvents:[],goalEvents:[],reservePays:[],history:{},
     goals:{cushion:{cash:0,account:0},jar:{name:'Cel dodatkowy',target:0,balance:0,monthly:0,day:null},assets:[]},
     card:{on:false,name:'',target:0,benefit:0,benefitName:'',period:'month',close:null,due:null,limit:null,debt:'',since:'',quick:true},cardPays:[],
@@ -642,6 +649,22 @@ function offSyncAll(s){
   for(const[id,o]of want){let e=s.expenses.find(x=>x.id===id);if(!e){e={id,ts:Date.parse(o.date)||0,off:true,rev:true};s.expenses.push(e)}
     e.date=o.date;e.amount=o.amount;e.cat=o.cat;e.note=o.note||o.form;e.bank=o.form;if(!e.b)e.b=(s.categories.find(c=>c.id===o.cat)||{}).b||'w'}
 }
+/* Portfel inwestycji. Dawna „Rezerwa 2. rzędu” z Celów i konta typu „inwestycja” to te same aktywa — trafiają na jedną listę pozycji. */
+function invMigrate(s){
+  const I=s.inv=s.inv&&typeof s.inv==='object'&&!Array.isArray(s.inv)?s.inv:{};
+  for(const k of['pos','snaps','moves'])if(!Array.isArray(I[k]))I[k]=[];
+  if(typeof I.from!=='string'||!/^\d{4}-\d\d-\d\d$/.test(I.from))I.from=today();
+  I.pos=I.pos.filter(p=>p&&p.id&&typeof p.name==='string');const ids=new Set(I.pos.map(p=>p.id));
+  I.snaps=I.snaps.filter(x=>x&&x.id&&ids.has(x.pos)&&typeof x.date==='string'&&typeof x.value==='number'&&isFinite(x.value));
+  I.moves=I.moves.filter(x=>x&&x.id&&ids.has(x.pos)&&typeof x.date==='string'&&typeof x.amount==='number'&&isFinite(x.amount));
+  for(const a of s.goals.assets){
+    if(!a||!a.id||ids.has('as-'+a.id))continue;const v=a.value==null?null:a.qty!=null?a.qty*a.value:+a.value;
+    I.pos.push({id:'as-'+a.id,name:String(a.name||'Aktywo'),note:a.qty!=null?`${a.qty} ${a.unit||''}`.trim():'',base:0});ids.add('as-'+a.id);
+    if(v!=null&&isFinite(v))I.snaps.push({id:'s-as-'+a.id,pos:'as-'+a.id,date:today(),value:Math.round(v*100)/100,ts:0});
+  }
+  s.goals.assets=[];
+  if(!I.seed){I.seed=1;for(const a of s.accounts)if(a.kind==='inwestycja'&&!ids.has('p-'+a.id)&&!I.pos.some(p=>p.name===a.name))I.pos.push({id:'p-'+a.id,name:a.name,note:'',base:0})}
+}
 function migrate(s){
   const d=defaults(),st=s.settings=s.settings||{};
   if(!Array.isArray(st.incomes))delete st.incomes;
@@ -661,6 +684,7 @@ function migrate(s){
   s.accounts=s.accounts.filter(a=>a&&a.id&&typeof a.name==='string');
   for(const n of new Set([...(s.banks||[]),...s.ledger.map(l=>l&&l.bank)]))if(n&&!s.accounts.some(a=>a.name===n))s.accounts.push({id:'a-'+slug(n),name:n,kind:accKind(n),rules:[]});
   for(const a of s.accounts)if(!Array.isArray(a.rules))a.rules=[];
+  try{invMigrate(s)}catch(e){s.inv={from:today(),pos:[],snaps:[],moves:[],seed:1}}
   s.needs=s.needs.filter(n=>n&&n.id&&typeof n.name==='string');for(const n of s.needs)if(!Array.isArray(n.buys))n.buys=[];
   /* niepełne elementy (np. po paczce wskazującej coś, czego już nie ma) nie mogą wywrócić widoków */
   s.ledger=s.ledger.filter(l=>l&&l.id&&typeof l.date==='string'&&typeof l.amount==='number');
@@ -894,7 +918,9 @@ function payments(ym){
 function togglePay(key,ym){
   const[k,id]=key.split(':'),m=M(ym),p=payments(ym).find(x=>x.key===key);if(!p)return;
   const date=ym===ymNow()?today():p.date||perStart(ym);
-  if(k==='d'){const ev=rataEv(id,ym);ev?delDebtEvent(ev.id):addDebtEvent(debt(id),p.amount,'rata',date,ym)}
+  if(k==='d'){const ev=rataEv(id,ym);
+    if(ev&&S.ledger.some(l=>l.dev===ev.id)){setTimeout(()=>toast('Ta rata jest podpięta pod operację w Historii — zmienisz ją tam'),60);return false}
+    ev?delDebtEvent(ev.id):addDebtEvent(debt(id),p.amount,'rata',date,ym)}
   else if(k==='i'){m.paid=m.paid||{};m.paid[id]=!m.paid[id]}
   else if(k==='jar'){const ev=S.goalEvents.find(e=>e.goal==='jar'&&e.auto&&e.ym===ym);ev?delGoalEvent(ev.id):addGoalEvent('jar',p.amount,date,'wpłata miesięczna',{ym,auto:true})}
   else if(k==='r'){const it=item(id),i=S.reservePays.findIndex(x=>x.item===id&&x.ym===ym);
@@ -1109,9 +1135,9 @@ function cloudCard(){
 }
 
 /* ---------- widok: nagłówek, nawigacja ---------- */
-const TABS=[['start','Start','home'],['transakcje','Transakcje','tx'],['historia','Historia','hist'],['budzet','Budżet','budget'],['potrzeby','Potrzeby','need'],['dlugi','Długi','debt'],['cele','Cele','goal']];
+const TABS=[['start','Start','home'],['transakcje','Transakcje','tx'],['historia','Historia','hist'],['budzet','Budżet','budget'],['potrzeby','Potrzeby','need'],['dlugi','Długi','debt'],['cele','Cele','goal'],['inwestycje','Inwestycje','inv']];
 function headerHTML(){
-  const dark=document.documentElement.dataset.theme==='dark',monthly=!['cele','ustawienia','historia','potrzeby','powiadomienia'].includes(U.tab);
+  const dark=document.documentElement.dataset.theme==='dark',monthly=!['cele','inwestycje','ustawienia','historia','potrzeby','powiadomienia'].includes(U.tab);
   return`  <div class="month">${monthly?`
     <button class="ib" data-act="month" data-d="-1" aria-label="Poprzedni miesiąc">${ico('l')}</button>
     <b>${perLabel(U.ym)}</b>
@@ -1310,7 +1336,7 @@ function verifyCard(){
 function vStart(){
   const ym=U.ym,b=budget(ym);
   return`<div class="col" style="margin-bottom:12px">${roadStrip()}${phaseBanner()}</div>
-  <div class="cols"><div class="col">${setupCard()}${heroCard(b,ym)}${verifyCard()}<div class="duo">${targetCard()}${nextPayCard()}</div>${surplusBanner(ym)}${revBanner()}${quickCard(b,ym)}</div>
+  <div class="cols"><div class="col">${setupCard()}${heroCard(b,ym)}${verifyCard()}${dupCard()}<div class="duo">${targetCard()}${nextPayCard()}</div>${surplusBanner(ym)}${revBanner()}${quickCard(b,ym)}</div>
   <div class="col">${quarCard()}${cardCard(ym)}${recentCard(ym)}${S.expenses.length?insCard(2):''}${paymentsCard(ym)}</div></div>
   <div class="col" style="margin-top:12px">${periodFoot()}</div>`;
 }
@@ -1481,7 +1507,7 @@ function goalHist(goal){
     <span class="am num">${signed(e.amount)}</span><button class="ib" data-act="goalEvDel" data-id="${e.id}" aria-label="Usuń wpis">${ico('x',18)}</button></div>`).join('')}</details>`;
 }
 function vCele(){
-  const st=S.settings,mc=st.monthCost,c=S.goals.cushion,cu=cushion(),j=S.goals.jar,as=S.goals.assets,s=sim();
+  const st=S.settings,mc=st.monthCost,c=S.goals.cushion,cu=cushion(),j=S.goals.jar,s=sim();
   const ph=cu>=mc*6?'6 miesięcy':cu>=mc*3?'3 miesiące':cu>=mc?'1 miesiąc':'poniżej 1 miesiąca';
   const jn=j.monthly>0&&j.balance<j.target?Math.ceil((j.target-j.balance)/j.monthly):null;
   const mk=(f,l,v)=>`<span class="mk" style="left:calc(${f*100}% - 1px)"></span><span class="lb ${f===1?'end':''} ${cu>=v?'hit':''}" style="left:${f*100}%">${l}<br>${zl(v,0)}</span>`;
@@ -1501,11 +1527,7 @@ function vCele(){
       <div class="btns"><button class="btn sm primary" data-act="goalMove" data-goal="jar" data-sign="1">Wpłata</button><button class="btn sm ghost" data-act="goalMove" data-goal="jar" data-sign="-1">Wypłata</button><button class="btn sm ghost" data-act="setJar">Edytuj</button></div>
       ${goalHist('jar')}</section>`
     :`<section class="card"><div class="h">Słoik</div><div class="empty">Osobny cel oszczędnościowy z własnym licznikiem, odkładany równolegle ze spłatami — np. wakacje, remont, leczenie.</div><div class="btns"><button class="btn sm primary" data-act="setJar">Ustaw cel</button></div></section>`}
-    <section class="card"><div class="h"><span>Rezerwa 2. rzędu</span><button class="link" data-act="assetAdd">+ dodaj</button></div>
-      ${as.length?`<div class="list">${as.map(a=>{const v=assetVal(a);return`<button class="row" data-act="assetEdit" data-id="${a.id}"><span class="rt"><b>${esc(a.name)}</b>${a.qty!=null?`<small>${fmt(a.qty)} ${esc(a.unit||'')}${a.value!=null?` × ${zl(a.value)}`:''}</small>`:''}</span><span class="am num">${v!=null?zl(v,0):'<span class="badge warn">wpisz wartość</span>'}</span></button>`}).join('')}</div>
-      <div class="kv total"><span>Razem</span><span class="am num">${zl(sum(as,a=>assetVal(a)||0),0)}</span></div>`
-      :'<div class="empty">Np. złoto, konto maklerskie, PPK — aktywa, które chcesz mieć na oku.</div>'}
-      <div class="note">Tylko do wglądu — nie wlicza się do poduszki ani do prognoz.</div></section>
+    ${invWidget()}
   </div><div class="col">
     <section class="card"><div class="h"><span>Plan faz</span><button class="link" data-act="setPlan">zmień fazę</button></div>
       ${phases().map(p=>`<div class="rm ${p.st}"><span class="n">${p.st==='done'?'✓':p.n}</span><div><b>Faza ${p.n}: ${esc(p.t)}</b> ${p.st==='cur'?'<span class="badge acc">teraz</span>':''}
@@ -1525,7 +1547,6 @@ function pending(){
     if(it.type==='res'&&!validYM(it.nextDue))out.push({t:`${it.name}: termin najbliższego rachunku`,act:'itemEdit',id:it.id});
   }
   if(S.card.on&&!S.card.due)out.push({t:'Karta kredytowa: dzień spłaty wyciągu',act:'setCard'});
-  for(const a of S.goals.assets)if(a.value==null)out.push({t:`${a.name}: aktualna ${a.qty!=null?'wycena':'wartość'}`,act:'assetEdit',id:a.id});
   return out;
 }
 function vUstawienia(){
@@ -1562,7 +1583,7 @@ function vUstawienia(){
       ${srow('setCushion','Poduszka',`gotówka ${zl(c.cash)} · konto ${zl(c.account)}`)}
       ${srow('setJar','Słoik',j.target>0?`${esc(j.name)} · ${zl(j.balance)} z ${zl(j.target)}`:'nie ustawiono')}
       ${srow('setCard','Karta kredytowa',cd.on?`${cd.name?esc(cd.name)+' · ':''}${cd.target>0?`próg ${zl(cd.target)} · `:''}${cd.due?`spłata ${cd.due}. dnia`:'<span style="color:var(--warn)">brak dnia spłaty</span>'}`:'wyłączona — zakupy kartą ze spłatą całego wyciągu')}
-      <button class="srow" data-act="tab" data-tab="cele"><span class="rt"><b>Rezerwa 2. rzędu</b><small>${S.goals.assets.length?esc(S.goals.assets.map(a=>a.name).join(', ')):'dodasz w zakładce Cele'}</small></span><span class="chev">${ico('r',18)}</span></button></section>
+      <button class="srow" data-act="tab" data-tab="inwestycje"><span class="rt"><b>Inwestycje</b><small>${S.inv.pos.length?esc(S.inv.pos.map(a=>a.name).join(', ')):'dodasz w zakładce Inwestycje'}</small></span><span class="chev">${ico('r',18)}</span></button></section>
   </div><div class="col">
     <section class="card"><div class="h"><span>Długi — kolejność lawiny</span><button class="link" data-act="debtAdd">+ dodaj</button></div>
       ${S.debts.map((d,i)=>`<div class="srow"><button class="rt" data-act="debtEdit" data-id="${d.id}"><b>${i+1}. ${esc(d.name)}</b><small>${zl(d.balance)} · ${fmt(d.rate)}% · rata ${zl(d.payment)}${d.day?` · ${d.day}. dnia`:d.payment>0?' · <span style="color:var(--warn)">brak daty</span>':''}</small></button>
@@ -1638,6 +1659,8 @@ function drawCharts(){
       const id=el.dataset.cat,now=ymNow(),ms=[...Array(7)].map((_,i)=>ymAdd(now,i-6));
       const v=ms.map(m=>sum(S.expenses.filter(e=>e.cat===id&&e.amount>0&&perOf(e.date)===m),e=>e.amount)),avg=sum(v.slice(0,6))/6;
       drawLine(el,ms.map((m,i)=>({label:MIES_S[+m.slice(5)-1],tip:ymLabel(m)+(i===6?' (w toku)':''),v:Math.round(v[i]),proj:i===6})),{ref:ms.map(()=>avg),refLabel:'średnia',h:180,label:'Miesięczne wydatki w kategorii'});
+    }else if(k==='inv'){
+      drawLine(el,invSeries(),{h:180,label:'Wartość portfela inwestycji'});
     }else if(k==='trend'){
       const rows=[];for(let i=5;i>=0;i--){const ym=ymAdd(U.ym,-i),has=ym>=S.createdYM&&ym<=ymNow();rows.push({label:MIES_S[+ym.slice(5)-1],tip:ymLabel(ym),v:has?budget(ym).spent:0,part:ym===ymNow()})}
       drawBars(el,rows,{ref:budget(U.ym).limit,label:'Wydatki w ostatnich 6 miesiącach'});
@@ -1994,6 +2017,74 @@ const ACT={
     window._cf=false;
     if(it?.confirm){const f=$('#sheet form'),orig=f.onsubmit;f.onsubmit=e=>{if(window._cf)it.confirm=false;orig(e)}}
   },
+  invPos(d){
+    const I=S.inv,p=invPos(d.id),s=p?invStat(p):null;
+    const hist=p?[...I.snaps.filter(x=>x.pos===p.id).map(x=>({x,k:'s'})),...I.moves.filter(x=>x.pos===p.id).map(x=>({x,k:'m'}))].sort((a,b)=>b.x.date.localeCompare(a.x.date)||(b.x.ts||0)-(a.x.ts||0)).slice(0,12):[];
+    sheet({title:p?esc(p.name):'Nowa pozycja w portfelu',desc:p&&s.value!=null?`Teraz: <strong>${zl(s.value)}</strong>${s.gain!=null?` · wpłacono ${zl(s.paid)} · wynik ${signed(s.gain)}`:''}`:'',fields:[
+      {k:'name',label:'Nazwa',value:p?.name,req:1,auto:!p,ph:'np. IKZE, konto maklerskie, obligacje, złoto'},
+      {k:'value',label:'Wartość dziś',type:'amount',value:'',min:0,half:1,ph:s&&s.value!=null?fmt(s.value):'opcjonalnie'},
+      {k:'base',label:'Wpłacono dotąd',type:'amount',value:p?.base||'',min:0,half:1,ph:'opcjonalnie',hint:'Z tej kwoty liczę wynik. Puste — wynik liczę od pierwszej wyceny.'},
+      ...(p&&s.value>0?[{k:'out',label:'Wypłata z pozycji do puli',type:'amount',value:'',min:0,ph:'—',hint:'Gdy sprzedajesz część albo przenosisz ją do innej pozycji.'}]:[]),
+      {k:'note',label:'Notatka',value:p?.note,ph:'np. ETF, 12 g'}],
+      extra:hist.length?`<div class="h" style="margin:14px 0 4px">Historia</div>${hist.map(({x,k})=>`<div class="kv"><span>${k==='s'?'Wycena':x.amount<0?'Wypłata do puli':'Z puli'} <small>· ${dLabel(x.date)} ${x.date.slice(0,4)}</small></span><span class="am num" style="display:flex;align-items:center;gap:2px">${k==='s'?zl(x.value):signed(x.amount)} <button type="button" class="ib" data-act="invEvDel" data-k="${k}" data-id="${x.id}" aria-label="Usuń wpis">${ico('x',16)}</button></span></div>`).join('')}`:'',
+      onSubmit(v){
+        let q=p;if(q)Object.assign(q,{name:v.name,note:v.note,base:v.base||0});else{q={id:uid(),name:v.name,note:v.note,base:v.base||0};I.pos.push(q)}
+        if(v.out>0)I.moves.push({id:uid(),pos:q.id,date:today(),amount:-v.out,ts:Date.now()-1});
+        if(v.value!=null)invSnap(q.id,today(),v.value);
+      },
+      onDelete:p?()=>confirmSheet(`Usunąć pozycję „${esc(p.name)}”?`,'Jej wyceny znikną, a kwoty rozdzielone z puli wrócą do puli.','Usuń pozycję',()=>{I.pos=I.pos.filter(x=>x!==p);I.snaps=I.snaps.filter(x=>x.pos!==p.id);I.moves=I.moves.filter(x=>x.pos!==p.id)}):null});
+  },
+  invEvDel(d){const I=S.inv;if(d.k==='s')I.snaps=I.snaps.filter(x=>x.id!==d.id);else I.moves=I.moves.filter(x=>x.id!==d.id);$('#sheet').close();done()},
+  invUpdate(){
+    const I=S.inv;
+    sheet({title:'Aktualizacja portfela',desc:'Wpisz wartości z dzisiejszego stanu kont — zastąpią wyliczenia z wpłat. Puste pola zostają bez zmian.',submit:'Zapisz wyceny',fields:[
+      {k:'date',label:'Stan na dzień',type:'date',value:today(),req:1},
+      ...I.pos.map(p=>{const s=invStat(p);return{k:'v_'+p.id,label:esc(p.name),type:'amount',value:'',min:0,half:1,ph:s.value!=null?fmt(s.value):'0'}}),
+      {k:'newName',label:'Nowa pozycja',ph:'nazwa — opcjonalnie',half:1},{k:'newVal',label:'Jej wartość',type:'amount',value:'',min:0,half:1}],
+      onSubmit(v){
+        let n=0;for(const p of I.pos)if(v['v_'+p.id]!=null){invSnap(p.id,v.date,v['v_'+p.id]);n++}
+        if(v.newName){const q={id:uid(),name:v.newName,note:'',base:0};I.pos.push(q);if(v.newVal!=null)invSnap(q.id,v.date,v.newVal);n++}
+        if(!n){toast('Wpisz wartość przy co najmniej jednej pozycji');return false}
+      }});
+  },
+  invAlloc(){
+    const I=S.inv,pool=invPool(),neg=pool.left<0,amt=Math.abs(pool.left);
+    if(!I.pos.length){toast('Najpierw dodaj pozycję w portfelu');return}
+    sheet({title:neg?'Skąd wypłacono':'Rozdziel wpłaty',desc:neg?`Z inwestycji wróciło na konto <strong>${zl(amt)}</strong>. Wpisz, z których pozycji wyszły pieniądze.`:`W puli jest <strong>${zl(amt)}</strong>. Wpisz, ile trafia do której pozycji — reszta zostaje w puli.`,submit:neg?'Zapisz':'Rozdziel',fields:[
+      {k:'date',label:'Data',type:'date',value:today(),req:1},
+      ...I.pos.map(p=>({k:'a_'+p.id,label:esc(p.name),type:'amount',value:I.pos.length===1?amt:'',min:0,half:1,ph:'0'}))],
+      extra:'<p class="meta" id="invLeft"></p>',
+      onSubmit(v){
+        const rows=I.pos.map(p=>[p,v['a_'+p.id]]).filter(x=>x[1]>0),s=r2(sum(rows,x=>x[1]));
+        if(!rows.length){toast('Wpisz kwotę przy co najmniej jednej pozycji');return false}
+        if(s>amt+0.005){toast(`To o ${zl(s-amt)} więcej, niż jest ${neg?'do rozliczenia':'w puli'}`);return false}
+        for(const[p,a]of rows)I.moves.push({id:uid(),pos:p.id,date:v.date,amount:neg?-a:a,ts:Date.now()});
+      }});
+    const f=$('#sheet form'),el=$('#invLeft'),upd=()=>{const s=sum(I.pos,p=>{const x=parseAmt(f['a_'+p.id].value);return x>0?x:0}),left=r2(amt-s);
+      el.innerHTML=left<-0.005?`<span style="color:var(--danger);font-weight:600">O ${zl(-left)} za dużo</span>`:`Zostaje ${neg?'do rozliczenia':'w puli'}: <strong>${zl(left)}</strong>`};
+    f.addEventListener('input',upd);upd();
+  },
+  invAdd(){
+    const I=S.inv,banks=ledBanks();
+    sheet({title:'Wpłata na inwestycje',desc:'Zapisze się w Historii jako „Oszczędności / inwestycja” i trafi do puli do rozdzielenia.',fields:[
+      {k:'amount',label:'Kwota',type:'amount',req:1,min:0.01,auto:1,half:1},{k:'date',label:'Data',type:'date',value:today(),req:1,half:1},
+      ...(banks.length?[{k:'bank',label:'Z konta',type:'select',opts:banks.map(b=>[b,b]),value:banks[0]}]:[]),
+      {k:'note',label:'Opis',ph:'np. przelew na konto maklerskie'}],
+      onSubmit(v){
+        if(v.date<I.from){toast(`Pula liczy przelewy od ${dLabel(I.from)} — wybierz późniejszą datę albo zmień początek`);return false}
+        S.ledger.push({id:uid(),date:v.date,bank:v.bank||'',amount:r2(-v.amount),title:v.note||'Wpłata na inwestycje',note:'',type:'inwest',cat:'',other:'',inB:true,ver:true});ledSyncAll(S);
+      }});
+  },
+  invFrom(){
+    sheet({title:'Od kiedy liczyć przelewy',desc:'Przelewy na inwestycje z Historii sprzed tej daty uznaję za uwzględnione już w wartościach pozycji — nie trafiają do puli.',fields:[{k:'from',label:'Licz od dnia',type:'date',value:S.inv.from,req:1}],onSubmit(v){S.inv.from=v.from}});
+  },
+  dupMerge(d){
+    const e=S.expenses.find(x=>x.id===d.e),l=S.ledger.find(x=>x.id===d.l);if(!e||!l)return;const was={cat:l.cat,note:l.note,plan:l.plan};
+    if(cat(e.cat))l.cat=e.cat;if(e.note&&e.note!==l.title&&!l.note)l.note=e.note;if(e.plan&&!l.plan)l.plan=e.plan;
+    S.expenses=S.expenses.filter(x=>x!==e);ledSyncAll(S);const n=S.expenses.find(x=>x.lid===l.id);if(n){if(e.card)n.card=true;if(e.mood)n.mood=e.mood}
+    done();toast('Połączono — w budżecie liczy się raz',{label:'Cofnij',fn(){Object.assign(l,was);S.expenses.push(e);ledSyncAll(S);done()}});
+  },
+  dupNo(d){S.dismissed[`dup:${d.e}:${d.l}`]=1;done()},
   fixInfo(d){
     const it=item(d.id);if(!it)return;const m=M(U.ym),fs=fixStat(it.id),auto=!!(m.fxAuto&&m.fxAuto[it.id]),by={},eff=it.nextAmount!=null&&validYM(it.nextFrom)&&it.nextFrom<=ymNow(),cur=eff?it.nextAmount:it.amount,pend=!eff&&it.nextAmount!=null&&validYM(it.nextFrom);
     for(const l of S.ledger)if(l.fx===it.id&&l.amount<0){const k=perOf(l.date);by[k]=(by[k]||0)-l.amount}
@@ -2098,16 +2189,6 @@ const ACT={
       }});
   },
   cardPayDel(d){confirmSheet('Usunąć spłatę?','Kwota wróci do sumy do spłaty.','Usuń wpis',()=>{S.cardPays=S.cardPays.filter(p=>p.id!==d.id)})},
-  assetAdd(){ACT.assetEdit({})},
-  assetEdit(d){
-    const as=S.goals.assets,a=as.find(x=>x.id===d.id);
-    sheet({title:a?esc(a.name):'Nowa pozycja rezerwy',desc:'Tylko do wglądu — nie liczy się do poduszki. Ilość jest opcjonalna: z nią wpisujesz cenę za jednostkę, bez niej — łączną wartość.',fields:[
-      {k:'name',label:'Nazwa',value:a?.name,req:1,auto:!a,ph:'np. Złoto, konto maklerskie, PPK'},
-      {k:'qty',label:'Ilość',type:'amount',suf:' ',value:a?.qty??'',min:0,half:1,ph:'opcjonalnie'},{k:'unit',label:'Jednostka',value:a?.unit||'',ph:'np. g, szt.',half:1},
-      {k:'value',label:'Wartość lub cena za jednostkę',type:'amount',value:a?.value??'',min:0,badge:a&&a.value==null}],
-      onSubmit(v){if(a)Object.assign(a,v);else as.push(Object.assign({id:uid()},v))},
-      onDelete:a?()=>{S.goals.assets=as.filter(x=>x.id!==a.id);done()}:null});
-  },
   async export(){
     const prev=S.settings.lastExport,d=new Date();S.settings.lastExport=Date.now();save(false);
     const name=`finanse-${today()}-${pad(d.getHours())}${pad(d.getMinutes())}.json`,text=JSON.stringify(S,null,2);
@@ -2466,7 +2547,7 @@ function ledRows(ym){
 function vHistoria(){
   const ym=U.ym,banks=ledBanks(),seg=`<div class="seg wide">${[['ops','Operacje'],['plany',`Plany wydatków${S.plans.length?` (${S.plans.length})`:''}`]].map(([k,l])=>`<button data-act="hSeg" data-s="${k}" aria-pressed="${U.h.seg===k}">${l}</button>`).join('')}</div>`;
   if(U.h.seg==='plany')return seg+vPlany();
-  return`${seg}<div class="txbar"><label class="search">${ico('search',20)}<input id="hQ" data-h="q" placeholder="Szukaj: tytuł, notatka, bank, kategoria" autocomplete="off" aria-label="Szukaj w historii" value="${esc(U.h.q)}"></label>
+  return`${seg}${dupCard()}<div class="txbar"><label class="search">${ico('search',20)}<input id="hQ" data-h="q" placeholder="Szukaj: tytuł, notatka, bank, kategoria" autocomplete="off" aria-label="Szukaj w historii" value="${esc(U.h.q)}"></label>
     <button class="btn primary" data-act="ledAdd" aria-label="Dodaj operację">${ico('plus',20)}</button></div>
   <div class="fchips">${LF.map(([k,l])=>`<button class="fchip" data-act="ledF" data-f="${k}" aria-pressed="${U.h.f===k}">${l}${k==='q'&&S.ledger.some(x=>x.q)?` (${S.ledger.filter(x=>x.q).length})`:''}</button>`).join('')}</div>
   <div class="fchips"><select class="fchip" data-change="ledYm" aria-label="Miesiąc"><option value="">Wszystkie miesiące</option>${[...new Set(S.ledger.map(x=>x.date.slice(0,7)))].sort().reverse().map(m=>`<option value="${m}" ${U.h.ym===m?'selected':''}>${ymLabel(m)}</option>`).join('')}</select>
@@ -2523,7 +2604,16 @@ function accountsCard(){
 function ledSetDebt(l,debtId,kind){
   if(l.dev){delDebtEvent(l.dev);delete l.dev}
   const d=debtId&&debt(debtId);
-  if(d&&l.amount<0){const ym=perOf(l.date),ev=addDebtEvent(d,r2(-l.amount),kind==='rata'&&!rataEv(d.id,ym)?'rata':'nadplata',l.date,ym);l.dev=ev.id;l.debt=d.id;l.type='dlug';l.inB=false;if(!l.other)l.other=d.name}
+  if(d&&l.amount<0){
+    /* Rata odhaczona (ręcznie lub automatycznie) i ta sama rata z wyciągu to jedna płatność: operacja z Historii zastępuje odhaczenie,
+       także gdy przelew wyszedł do 7 dni przed początkiem okresu. Kolejny przelew w tym samym okresie to nadpłata. */
+    let ym=perOf(l.date),k='nadplata';
+    if(kind==='rata'){
+      const nx=ymAdd(ym,1),cand=dayNum(perStart(nx))-dayNum(l.date)<=7?[ym,nx]:[ym],linked=e=>S.ledger.some(z=>z.dev===e.id);
+      const loose=cand.find(p=>{const e=rataEv(d.id,p);return e&&!linked(e)}),free=cand.find(p=>!rataEv(d.id,p));
+      if(loose){delDebtEvent(rataEv(d.id,loose).id);ym=loose;k='rata'}else if(free){ym=free;k='rata'}
+    }
+    const ev=addDebtEvent(d,r2(-l.amount),k,l.date,ym);l.dev=ev.id;l.debt=d.id;l.type='dlug';l.inB=false;if(!l.other)l.other=d.name}
   else delete l.debt;
 }
 function ledForm(l){
@@ -2540,10 +2630,16 @@ function ledForm(l){
     {k:'ins',label:'Rozliczam w ubezpieczeniu',type:'select',opts:[['','nie'],['p','tak — czekam na zwrot'],['d','tak — rozliczone']],value:l.ins?(l.ins.done?'d':'p'):'',half:1,hint:'Do czasu zwrotu wydatek jest zawieszony; po rozliczeniu liczy się tylko to, czego nie odzyskałaś.'},
     {k:'insBack',label:'Odzyskano',type:'amount',value:l.ins?.back??'',min:0,half:1,showIf:'ins=d'},
     {k:'paid',label:'Zapłacono z',type:'select',opts:[['','konto (jak na wyciągu)'],...S.offForms.map(x=>[x,x])],value:l.paid||'',hint:'Gotówka lub voucher — operacja pojawi się też w widgecie „Poza obiegiem” w Budżecie.'},
+    ...(S.needs.length&&l.amount<0?[{k:'need',label:'To zakup z Potrzeb',type:'select',opts:[['','— nie'],...S.needs.map(n=>[n.id,n.name])],value:l.need||'',hint:'Zakup zapisze się przy produkcie w Potrzebach — bez wpisywania drugi raz.'}]:[]),
     {k:'other',label:'Druga strona / konto docelowe',value:l.other},
     {k:'q',label:'Wymaga weryfikacji',type:'check',value:!!l.q}],
     onSubmit(v){
       const pd=l.debt||'',pk=l.dkind||'nadplata';if(v.paid)l.paid=v.paid;else delete l.paid;
+      if(v.need!==undefined){
+        const nd=S.needs.find(n=>n.id===v.need);for(const n of S.needs)if(n!==nd)n.buys=n.buys.filter(b=>b.lid!==l.id);
+        if(nd){const b=nd.buys.find(b=>b.lid===l.id),last=[...nd.buys].sort((a,c)=>c.date.localeCompare(a.date))[0];
+          if(b){b.price=r2(-l.amount);b.date=l.date}else nd.buys.push({id:uid(),lid:l.id,qty:last?.qty??1,price:r2(-l.amount),date:l.date,end:''});l.need=nd.id}else delete l.need;
+      }
       l.type=v.type;l.cat=v.cat;l.other=v.other;l.q=v.q;
       if(v.fx&&item(v.fx)){l.fx=v.fx;if(!l.cat)l.cat=item(v.fx).cat;if(!LBUD.includes(l.type))l.type='oplata';l.inB=true}else{delete l.fx;l.inB=!!v.inB&&(l.type==='inwest'||(LBUD.includes(l.type)&&!!l.cat))}
       if(v.rec)l.rec={days:v.recDays||30};else delete l.rec;
@@ -2615,6 +2711,87 @@ function composer(l,st){
   if(n&&!st)f.amount.focus();
 }
 
+/* ---------- inwestycje: portfel, pula do rozdzielenia, comiesięczne wyceny ---------- */
+/* S.inv.pos = pozycje; snaps = wyceny „na dany dzień”; moves = rozdzielenia z puli (ujemne = wypłata do puli).
+   Pula = przelewy typu „inwest” z Historii od S.inv.from minus rozdzielenia — Historia jest jedynym źródłem wpłat. */
+const invPos=id=>S.inv.pos.find(p=>p.id===id);
+function invPool(at){
+  const I=S.inv,rows=S.ledger.filter(l=>l.type==='inwest'&&l.date>=I.from&&(!at||l.date<=at)),inn=sum(rows,l=>-l.amount),al=sum(I.moves.filter(m=>!at||m.date<=at),m=>m.amount);
+  return{rows,inn:r2(inn),alloc:r2(al),left:r2(inn-al)};
+}
+function invStat(p,at){
+  const I=S.inv,sn=I.snaps.filter(s=>s.pos===p.id&&(!at||s.date<=at)).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0)),last=sn[sn.length-1];
+  const mv=I.moves.filter(m=>m.pos===p.id&&(!at||m.date<=at)),base=+p.base||0;
+  /* wycena zastępuje wyliczenie; doliczam tylko to, co rozdzielono po niej */
+  const after=last?mv.filter(m=>m.date>last.date||(m.date===last.date&&(m.ts||0)>(last.ts||0))):mv;
+  /* wkład: podane „wpłacono dotąd” + rozdzielenia; bez niego punktem wyjścia jest pierwsza wycena */
+  const f=sn[0],paid=r2(base>0||!f?base+sum(mv,m=>m.amount):f.value+sum(mv.filter(m=>m.date>f.date||(m.date===f.date&&(m.ts||0)>(f.ts||0))),m=>m.amount));
+  const value=last?r2(last.value+sum(after,m=>m.amount)):(mv.length||base?paid:null);
+  return{value,last,paid,gain:value!=null&&paid>0&&(base>0||sn.length>1)?r2(value-paid):null};
+}
+const invTotal=at=>r2(sum(S.inv.pos,p=>invStat(p,at).value||0)+invPool(at).left);
+const invLast=()=>S.inv.snaps.map(s=>s.date).sort().pop()||'';
+const invStale=()=>{if(!S.inv.pos.length)return false;const l=invLast();return!l||perOf(l)<ymNow()};
+function invSnap(pos,date,value){
+  const I=S.inv,o=I.snaps.find(s=>s.pos===pos&&s.date===date);
+  if(o){o.value=value;o.ts=Date.now()}else I.snaps.push({id:uid(),pos,date,value,ts:Date.now()});
+}
+function invSeries(){
+  const I=S.inv,ds=[...I.snaps,...I.moves].map(x=>x.date).sort();if(!ds.length)return[];
+  const now=calNow(),out=[];let ym=ds[0].slice(0,7);if(ymDiff(ym,now)>11)ym=ymAdd(now,-11);
+  for(;ym<=now;ym=ymAdd(ym,1)){const end=ym===now?today():`${ym}-${pad(daysIn(ym))}`;out.push({label:MIES_S[+ym.slice(5)-1],tip:ym===now?'Dziś':'Koniec: '+ymLabel(ym),v:Math.round(invTotal(end)),mark:ym===now,now:ym===now})}
+  return out;
+}
+function invWidget(){
+  const I=S.inv,l=invLast();
+  return`<section class="card"><div class="h"><span>Inwestycje</span><button class="link" data-act="tab" data-tab="inwestycje">otwórz</button></div>
+    ${I.pos.length||invPool().left?`<div class="big">${fmt(invTotal(),0)}<small> zł</small></div><div class="sub">razem we wszystkich portfelach</div>`
+      :'<div class="empty">Złoto, IKZE, konto maklerskie, obligacje — dodaj pozycje w zakładce Inwestycje, a tu zobaczysz ich łączną wartość.</div>'}</section>`;
+}
+function vInwestycje(){
+  const I=S.inv,pool=invPool(),ps=I.pos.map(p=>({p,s:invStat(p)})),inPos=r2(sum(ps,x=>x.s.value||0)),total=r2(inPos+pool.left);
+  const wg=ps.filter(x=>x.s.gain!=null),paid=sum(wg,x=>x.s.paid),gain=sum(wg,x=>x.s.gain),last=invLast(),ser=invSeries();
+  const posRow=({p,s})=>`<button class="row" data-act="invPos" data-id="${p.id}"><span class="rt"><b>${esc(p.name)}</b><small>${s.last?`wycena z ${dLabel(s.last.date)}`:'bez wyceny'}${p.note?' · '+esc(p.note):''}</small></span>
+    <span class="am num">${s.value!=null?zl(s.value,0):'<span class="badge warn">wpisz wartość</span>'}${s.gain!=null?`<small style="display:block;color:var(--${s.gain>=0?'accent':'danger'})">${signed(s.gain,0)} (${fmt(s.gain/s.paid*100,1)}%)</small>`:''}</span></button>`;
+  const rows=[...pool.rows].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
+  return`<div class="cols"><div class="col">
+    <section class="card"><div class="h"><span>Portfel</span>${last?`<small>wycena z ${dLabel(last)}</small>`:''}</div>
+      <div class="big">${fmt(total,0)}<small> zł</small></div>
+      <div class="sub">w pozycjach ${zl(inPos,0)} · do rozdzielenia ${zl(pool.left,0)}${paid>0?`<br>wpłacono ${zl(paid,0)} · wynik <strong style="color:var(--${gain>=0?'accent':'danger'})">${signed(gain,0)} (${fmt(gain/paid*100,1)}%)</strong>`:''}</div>
+      ${invStale()?`<div class="note warn">Czas na comiesięczną aktualizację — ${last?`ostatnia wycena jest z ${dLabel(last)}`:'pozycje nie mają jeszcze wyceny'}.</div>`:''}
+      <div class="btns"><button class="btn sm primary" data-act="invUpdate">Aktualizuj wartości</button><button class="btn sm" data-act="invPos">+ Pozycja</button></div></section>
+    <section class="card"><div class="h"><span>Do rozdzielenia</span><small>ogólna pula</small></div>
+      <div class="mid num" ${pool.left<-0.005?'style="color:var(--danger)"':''}>${zl(pool.left)}</div>
+      <div class="sub" style="margin-top:2px">wpłacono ${zl(pool.inn,0)} · rozdzielono ${zl(pool.alloc,0)}</div>
+      ${pool.left<-0.005?`<div class="note warn">Z inwestycji wróciło na konto więcej, niż było w puli. Wskaż pozycję, z której wyszły pieniądze.</div>`:''}
+      ${rows.map(l=>`<button class="row" data-act="ledEdit" data-id="${l.id}"><span class="rt"><b>${esc(l.title||'Przelew na inwestycje')}</b><small>${esc(l.bank||'—')} · ${dLabel(l.date)}${l.other?' → '+esc(l.other):''}</small></span><span class="am num ${l.amount<0?'good':''}">${l.amount<0?'+':'−'}${zl(Math.abs(l.amount))}</span></button>`).join('')}
+      <div class="btns">${Math.abs(pool.left)>0.005?`<button class="btn sm primary" data-act="invAlloc">${pool.left<0?'Rozlicz wypłatę':'Rozdziel na pozycje'}</button>`:''}<button class="btn sm ${Math.abs(pool.left)>0.005?'':'primary'}" data-act="invAdd">+ Wpłata</button></div>
+      <div class="note">Każdy przelew oznaczony w Historii jako „Oszczędności / inwestycja” wpada tutaj, a stąd rozdzielasz go na pozycje. Liczę przelewy od ${dLabel(I.from)} ${I.from.slice(0,4)} — wcześniejsze są już w wartościach pozycji. <button class="link" data-act="invFrom">Zmień datę</button></div></section>
+  </div><div class="col">
+    <section class="card"><div class="h"><span>Pozycje</span><small>${ps.length?`${ps.length} · ${zl(inPos,0)}`:''}</small></div>
+      ${ps.length?`<div class="list">${ps.sort((a,b)=>(b.s.value||0)-(a.s.value||0)).map(posRow).join('')}</div>`:'<div class="empty">Dodaj to, co masz: IKZE, konto maklerskie, obligacje, złoto. Raz w miesiącu wpisujesz aktualną wartość każdej pozycji.</div>'}
+      <div class="btns"><button class="btn sm ghost" data-act="invPos">+ Pozycja</button></div></section>
+    ${ser.length>1?`<section class="card"><div class="h"><span>Wartość portfela</span><small>koniec miesiąca</small></div><div class="chart" data-chart="inv"></div></section>`:''}
+  </div></div>`;
+}
+/* ---------- możliwe duplikaty: ten sam wydatek wpisany ręcznie i zaksięgowany z wyciągu ---------- */
+function dupPairs(){
+  const by=new Map();for(const e of S.expenses)if(!e.lid&&!e.off&&!e.src&&e.amount>0){const k=Math.round(e.amount*100);(by.get(k)||by.set(k,[]).get(k)).push(e)}
+  const out=[],used=new Set();if(!by.size)return out;
+  for(const l of S.ledger){if(!l.exp||l.amount>=0||!LBUD.includes(l.type))continue;
+    const c=by.get(Math.round(-l.amount*100));if(!c)continue;const dn=dayNum(l.date);
+    const e=c.find(e=>!used.has(e.id)&&Math.abs(dayNum(e.date)-dn)<=3&&!S.dismissed[`dup:${e.id}:${l.id}`]);
+    if(e){used.add(e.id);out.push({e,l})}}
+  return out;
+}
+function dupCard(){
+  const ps=dupPairs();if(!ps.length)return'';
+  return`<section class="card verify"><div class="h"><span>Możliwe duplikaty</span><span class="badge warn">${ps.length}</span></div>
+    <div class="meta" style="margin-bottom:6px">Ta sama kwota wpisana ręcznie i zaksięgowana z wyciągu — w budżecie liczy się teraz dwa razy.</div>
+    ${ps.slice(0,6).map(({e,l})=>`<div class="kv"><span>${esc(l.title)}<small style="display:block">ręcznie ${dLabel(e.date)}${e.note?' · '+esc(e.note):''} · z wyciągu ${dLabel(l.date)}${l.bank?' · '+esc(l.bank):''}</small></span><span class="am num">${zl(e.amount)}</span></div>
+      <div class="btns" style="margin:4px 0 10px"><button class="btn sm primary" data-act="dupMerge" data-e="${e.id}" data-l="${l.id}">Połącz w jeden</button><button class="btn sm ghost" data-act="dupNo" data-e="${e.id}" data-l="${l.id}">To dwa różne</button></div>`).join('')}
+    ${ps.length>6?`<div class="meta">…i ${ps.length-6} kolejnych — pokażą się po rozliczeniu tych.</div>`:''}</section>`;
+}
 /* ---------- tip na następny okres, poza obiegiem ---------- */
 function tipCard(){
   const now=ymNow(),e=estimateNext(),b=budget(now),inc=income(e.ym),tips=[];
@@ -2707,6 +2884,9 @@ function notifs(){
   for(const a of S.accounts){const st=accStat(a);if(st.penEst>0)out.push({tone:'bad',t:`${a.name}: rosną odsetki karne`,d:`szacunek ok. ${zl(st.penEst)} — rata po terminie`,act:'tab',tab:'ustawienia'})}
   const q=S.ledger.filter(l=>l.q).length+S.quarantine.length;if(q)out.push({tone:'info',t:`${q} ${plural(q,'pozycja czeka','pozycje czekają','pozycji czeka')} na weryfikację`,d:'operacje oznaczone na bursztynowo',act:'verGo',f:'q'});
   const pend=S.ledger.filter(l=>l.ins&&!l.ins.done);if(pend.length)out.push({tone:'info',t:`Ubezpieczenia: ${pend.length} ${plural(pend.length,'wydatek czeka','wydatki czekają','wydatków czeka')} na zwrot`,d:zl(sum(pend,l=>-l.amount)),act:'txSeg',s:'ubezp'});
+  const dp=dupPairs().length;if(dp)out.push({tone:'warn',t:`${dp} ${plural(dp,'możliwy duplikat','możliwe duplikaty','możliwych duplikatów')} w budżecie`,d:'ta sama kwota wpisana ręcznie i z wyciągu',act:'tab',tab:'historia'});
+  if(invStale())out.push({tone:'info',t:'Inwestycje: czas na comiesięczną aktualizację wartości',d:invLast()?`ostatnia wycena z ${dLabel(invLast())}`:'pozycje nie mają jeszcze wyceny',act:'tab',tab:'inwestycje'});
+  const ipl=invPool().left;if(ipl>0.005&&S.inv.pos.length)out.push({tone:'info',t:`Inwestycje: ${zl(ipl,0)} czeka na rozdzielenie`,d:'przelewy z Historii, których nie przypisałaś do pozycji',act:'tab',tab:'inwestycje'});
   const ord={bad:0,warn:1,info:2};return out.sort((a,b)=>ord[a.tone]-ord[b.tone]);
 }
 function vPowiadomienia(){
@@ -2814,7 +2994,7 @@ function revAssign(b){
 }
 
 /* ---------- render ---------- */
-const VIEWS={start:vStart,transakcje:vTransakcje,historia:vHistoria,budzet:vBudzet,potrzeby:vPotrzeby,powiadomienia:vPowiadomienia,dlugi:vDlugi,cele:vCele,ustawienia:vUstawienia};
+const VIEWS={start:vStart,transakcje:vTransakcje,historia:vHistoria,budzet:vBudzet,potrzeby:vPotrzeby,powiadomienia:vPowiadomienia,dlugi:vDlugi,cele:vCele,inwestycje:vInwestycje,ustawienia:vUstawienia};
 function applyTheme(){
   const t=S.settings.theme,dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme=dark?'dark':'light';
@@ -2823,6 +3003,7 @@ function applyTheme(){
 function render(){
   _sim=null;applyTheme();
   $('#hdr').innerHTML=headerHTML();$('#view').innerHTML=(S.settings.edit&&U.tab!=='ustawienia'?'<div class="editbar"><span>Tryb edycji — stuknij podkreśloną kwotę, żeby ją sprawdzić lub zmienić</span><button class="btn sm" data-act="editOff">Wyłącz</button></div>':'')+VIEWS[U.tab]();$('#nav').innerHTML=navHTML();
+  const nv=$('#nav'),nc=$('[aria-current=page]',nv);if(nc&&nv.scrollWidth>nv.clientWidth+2){const a=nc.offsetLeft,b=a+nc.offsetWidth;if(a<nv.scrollLeft||b>nv.scrollLeft+nv.clientWidth)nv.scrollLeft=a-(nv.clientWidth-nc.offsetWidth)/2}
   drawCharts();
 }
 const h0=location.hash.slice(1);if(VIEWS[h0])U.tab=h0;

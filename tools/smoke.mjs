@@ -23,7 +23,7 @@ page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==
 const ok=(c,m)=>{if(!c)fail++;console.log((c?'ok    ':'BŁĄD  ')+m)},S=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('finanse-domowe-v1')));
 await page.goto(URL);await page.evaluate(d=>localStorage.setItem('finanse-domowe-v1',d),JSON.stringify(OLD));await page.reload();
 let s=await S();
-ok(s.debts.length===1&&s.items.length===3&&s.expenses.length===1&&s.months['2026-01'].extras.length===1&&s.goals.assets.length===1,'stary zapis wczytany bez strat');
+ok(s.debts.length===1&&s.items.length===3&&s.expenses.length===1&&s.months['2026-01'].extras.length===1&&s.goals.assets.length===0&&s.inv.pos.some(p=>p.id==='as-as1'&&p.name==='Złoto'),'stary zapis wczytany bez strat (rezerwa 2. rzędu przeniesiona do portfela)');
 ok(s.updatedAt===OLD.updatedAt,'samo otwarcie nie zmienia znacznika danych');
 ok(s.card&&s.card.on===false&&Array.isArray(s.cardPays)&&s.sync&&s.sync.last==='','nowe pola dodane z wartościami domyślnymi');
 ok(Array.isArray(s.rules)&&s.rules.length>0&&s.learn&&s.dismissed&&s.settings.split.length===3&&s.categories.every(c=>c.b),'transakcje: reguły, koszyki i plan podziału dodane do starego zapisu');
@@ -109,6 +109,26 @@ r=await page.evaluate(()=>{
   for(const t of['budzet','start','transakcje']){U.tab=t;U.tx.seg='wnioski';render()}res.tip=document.querySelector('#view').innerHTML.includes('Tip na następny miesiąc');U.tab='historia';render();
   U.tab='budzet';render();res.card=document.querySelector('#view').innerHTML.includes('Poza obiegiem');return res});
 ok(Object.values(r).every(Boolean),'budżet: założone/wydano/szacowane, zmiana ceny opłaty stałej, poza obiegiem'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
+r=await page.evaluate(()=>{
+  const res={},I=S.inv,t0=invTotal();
+  ACT.invPos({});let f=document.querySelector('#sheet form');f.elements.name.value='Konto maklerskie';f.elements.value.value='1000';f.requestSubmit();
+  const p=I.pos.find(x=>x.name==='Konto maklerskie');res.pos=!!p&&invStat(p).value===1000&&r2(invTotal()-t0)===1000;
+  ACT.invAdd();f=document.querySelector('#sheet form');f.elements.amount.value='500';f.requestSubmit();
+  res.pool=invPool().left===500&&S.ledger.some(l=>l.type==='inwest'&&l.amount===-500)&&r2(invTotal()-t0)===1500;
+  ACT.invAlloc();f=document.querySelector('#sheet form');f.elements['a_'+p.id].value='300';f.dispatchEvent(new Event('input',{bubbles:true}));f.requestSubmit();
+  res.alloc=invPool().left===200&&invStat(p).value===1300&&r2(invTotal()-t0)===1500;
+  ACT.invUpdate();f=document.querySelector('#sheet form');f.elements['v_'+p.id].value='1400';f.requestSubmit();res.upd=invStat(p).value===1400&&invStat(p).gain===null&&!invStale();
+  U.tab='inwestycje';render();res.view=document.querySelector('#view').innerHTML.includes('Do rozdzielenia')&&!!document.querySelector('#nav [data-tab=inwestycje][aria-current=page]');
+  U.tab='cele';render();const cv=document.querySelector('#view').innerHTML;res.widget=cv.includes('razem we wszystkich portfelach')&&!cv.includes('Rezerwa 2. rzędu');
+  const c=S.categories[0].id;S.ledger.push({id:'dupL',date:today(),bank:'Revolut',amount:-77.7,title:'Sklep',note:'',type:'zakup',cat:c,other:'',inB:true});ledSyncAll(S);
+  S.expenses.push({id:'dupE',ts:1,date:today(),amount:77.7,cat:c,note:'sklep',rev:true});const n=S.expenses.length;
+  res.dup=dupPairs().some(x=>x.e.id==='dupE'&&x.l.id==='dupL');ACT.dupMerge({e:'dupE',l:'dupL'});res.merge=S.expenses.length===n-1&&!dupPairs().some(x=>x.l.id==='dupL');
+  const d=S.debts.find(x=>x.payment>0&&x.balance>300),ym=ymNow();
+  if(d){const e0=rataEv(d.id,ym);if(e0)delDebtEvent(e0.id);const nad=()=>S.debtEvents.filter(e=>e.debt===d.id&&e.kind==='nadplata').length,n0=nad();
+    togglePay('d:'+d.id,ym);const l={id:'rataL',date:today(),bank:'Revolut',amount:-d.payment,title:'Rata',note:'',type:'przelew',cat:'',other:'',inB:false};S.ledger.push(l);ledSetDebt(l,d.id,'rata');
+    const rs=S.debtEvents.filter(e=>e.debt===d.id&&e.kind==='rata'&&e.ym===ym);res.rata=rs.length===1&&rs[0].id===l.dev&&nad()===n0&&togglePay('d:'+d.id,ym)===false&&!!rataEv(d.id,ym)}
+  U.tab='start';render();return res});
+ok(Object.values(r).every(Boolean),'inwestycje (pozycja, pula, rozdzielenie, wycena, widget w Celach), duplikaty, rata z Historii zamiast odhaczenia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
 await page.evaluate(()=>{localStorage.clear();location.hash='start'});await page.reload();
 ok(/pierwsze kroki/i.test(await page.innerText('#view')),'pusta aplikacja startuje');
 ok(!errs.length,'konsola bez błędów'+(errs.length?': '+errs.join(' | '):''));

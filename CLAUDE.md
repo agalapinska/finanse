@@ -70,6 +70,17 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 - „Poza obiegiem”: `S.off` (`{id,kind:'in'|'out',amount,date,form,note,cat}`) i `S.offForms` (gotówka, voucher + własne). Wydatek z kategorią dostaje powiązany wpis w `S.expenses` (`id='o'+id`, `off:true`) przez `offSyncAll(s)` — nie edytuj tych wpisów ręcznie. Dochód poza obiegiem nie wchodzi do wpływów ani budżetu. Operacja w Historii z `paid` („Zapłacono z”: gotówka/voucher) pomniejsza saldo tej formy w widgecie.
 - „Tip na następny miesiąc” (`tipCard`, góra Wniosków) to reguły na liczbach użytkownika, bez tekstów na sztywno.
 
+## Inwestycje i jedno źródło prawdy
+
+- Zakładka „Inwestycje” (`vInwestycje`): `S.inv = {from, pos[], snaps[], moves[], seed}`. `pos` to pozycje portfela, `snaps` wyceny „na dany dzień” (`{pos,date,value,ts}`), `moves` rozdzielenia z puli (`amount` ujemny = wypłata z pozycji do puli).
+- **Wpłaty żyją tylko w Historii.** Pula „Do rozdzielenia” (`invPool`) = operacje `type:'inwest'` z `S.ledger` od `S.inv.from` minus `moves`. Nie twórz osobnej listy wpłat — przycisk „+ Wpłata” dopisuje wiersz do `S.ledger`.
+- Wartość pozycji (`invStat`) = ostatnia wycena + rozdzielenia po niej (wg daty i `ts`); wynik liczony od „wpłacono dotąd” (`base`), a bez niego od pierwszej wyceny. `invTotal()` = pozycje + pula; tę jedną liczbę pokazuje widget w Celach (`invWidget`).
+- Dawna „Rezerwa 2. rzędu” (`goals.assets`) i konta typu „inwestycja” są przenoszone do `S.inv.pos` w `invMigrate` (stałe id `as-…`/`p-…`); `goals.assets` zostaje puste — nie dodawaj tam nic paczką.
+- Rata długu: odhaczenie w Płatnościach (lub auto) i operacja z Historii oznaczona jako „rata” to jedna płatność — `ledSetDebt` zastępuje odhaczenie zdarzeniem podpiętym pod operację (`l.dev`), a odhaczenia raty podpiętej nie da się zdjąć z listy Płatności.
+- `dupPairs()` wykrywa wydatek wpisany ręcznie i ten sam zaksięgowany z wyciągu (ta sama kwota, ±3 dni); karta „Możliwe duplikaty” na Starcie i w Historii łączy je (`dupMerge`) albo zapamiętuje, że to dwa różne (`S.dismissed['dup:…']`).
+- Zakup z Potrzeb można podpiąć pod operację („Więcej ustawień” → „To zakup z Potrzeb”): `buys[].lid`.
+- Dolny pasek ma 8 zakładek i na wąskim ekranie przewija się w bok; nową zakładkę dopisuj do `TABS`, `VIEWS` i (jeśli nie jest miesięczna) do listy w `headerHTML`.
+
 ## Karta kredytowa
 
 Tryb „płacę kartą i co miesiąc spłacam cały wyciąg” (`S.card`, `S.cardPays`).
