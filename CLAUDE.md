@@ -11,7 +11,7 @@
 
 Cała aplikacja to `index.html` (CSS i JS w środku), bez builda i bez zależności.
 
-- Stan: obiekt `S` — `settings`, `debts`, `categories`, `items` (pozycje budżetu: `fix` / `var` / `res`), `expenses`, `months[RRRR-MM]` (`extras`, `fixed`, `paid`, `inc`), `debtEvents`, `goalEvents`, `reservePays`, `goals`, `card`, `cardPays`, `sync`, `rules`, `learn`, `dismissed`, `ledger`, `banks`.
+- Stan: obiekt `S` — `settings`, `debts`, `categories`, `items` (pozycje budżetu: `fix` / `var` / `res`), `expenses`, `months[RRRR-MM]` (`extras`, `fixed`, `paid`, `inc`), `debtEvents`, `goalEvents`, `reservePays`, `goals`, `card`, `cardPays`, `sync`, `rules`, `learn`, `dismissed`, `ledger`, `banks`, `plans`, `notes`, `checked`.
 - Widoki to funkcje zwracające HTML (`vStart`, `vBudzet`, …); akcje w `ACT` / `CHG` przez `data-act` / `data-change`; formularze przez `sheet()`.
 - Teksty po polsku, krótkie, w 2. osobie. Kwoty zawsze przez `zl()` / `fmt()`.
 
@@ -35,6 +35,13 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 - **Źródłem prawdy jest wiersz historii.** `ledSyncAll()` (wołane z `migrate()` i po każdej edycji) tworzy, aktualizuje lub usuwa powiązany wpis w `S.expenses` (`id` = `x` + id wiersza, pole `lid`) dla wierszy z `inB` i rodzajem z `LBUD` (zakup, przelew, gotówka, opłata, zwrot) albo `inwest`. Zmiana wydatka z innego miejsca wraca do wiersza przez `expToLed()`.
 - Import CSV dodaje do historii wszystkie operacje wyciągu (pyta o konto), a wydatki od razu księguje i wysyła do przeglądu.
 - Paczką dodawaj wiersze przez `upsert` na `ledger` ze stałymi `id`. Powiązanych wydatków nie wysyłaj — powstaną same. Dla okresów, w których użytkowniczka mogła już wpisać wydatki ręcznie, ustaw `inB:false` (sama je zaksięguje przyciskiem w Historii).
+
+## Plany wydatków, formularz operacji, tryb edycji
+
+- Plan wydatku: `S.plans` (`id`, `name`, `budget`, `from`, `to`, `note`, `active`); wiersz historii i ręczny wydatek mają pole `plan`. Suma: `planSum()` (wiersze historii + wydatki bez `lid`). Plan `active` dostaje nowe szybkie wydatki ze Startu. Widok: Historia → „Plany wydatków” (`vPlany`).
+- Operację dodaje i edytuje `composer()` — zdanie „Wydatek/Przelew/Wpływ [kwota] z [konto] na/u [druga strona] po co [notatka]”. Rodzaje spoza tego wzoru (dług, inwestycja) otwierają pełny `ledForm()`.
+- Tryb edycji (`settings.edit`): `ed(ścieżka, etykieta, html)` robi z kwoty przycisk; `S.checked[ścieżka]` to data sprawdzenia, `S.notes[ścieżka]` to uwaga użytkowniczki („co się zmieni i kiedy”). Ścieżki mają składnię `syncPath`, więc uwagi z „Kopiuj uwagi dla Claude” przekładają się wprost na operacje `set` w paczce.
+- `migrate()` usuwa niepełne elementy `ledger`, `debts`, `items`, `plans` (bez nazwy/daty/kwoty). Dzięki temu `set` na `lista[id]` z częściową wartością jest bezpieczny, gdy elementu już nie ma. Paczkę wymagającą nowych pól zaczynaj od operacji na nowej liście (np. `upsert` na `plans`) — starsza wersja aplikacji odrzuci ją wtedy w całości i ponowi po aktualizacji.
 
 ## Karta kredytowa
 
