@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F4F2EC">
+<meta name="theme-color" content="#08080A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,8 +15,9 @@
 <title>Finanse domowe</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231F6F5C'/%3E%3Cpath d='M16 24l12 12 8-8 12 14' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <script>
-try{var _s=JSON.parse(localStorage.getItem('finanse-domowe-v1')||'{}'),_t=(_s.settings||{}).theme||'auto';
-if(_t==='auto')_t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=_t}catch(e){}
+try{var _s=JSON.parse(localStorage.getItem('finanse-domowe-v1')||'{}'),_t=(_s.settings||{}).theme||'dark';
+if(_t==='auto')_t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=_t}catch(e){document.documentElement.dataset.theme='dark'}
+document.documentElement.dataset.tab=location.hash.slice(1)||'start';
 </script>
 <style>
 :root{
@@ -497,6 +498,119 @@ button.card.plan{display:block;width:100%;text-align:left}
   .nav .dot{top:6px;left:auto;right:6px;border-color:transparent}
   .toast{bottom:32px}
 }
+/* ===== Warstwa wizualna v3: ciemna baza, kolor zakładki, pływająca nawigacja =====
+   Każda zakładka ma własny akcent (--h-…); html[data-tab] podstawia go pod --accent, więc przyciski, paski, wykresy
+   i poświaty przejmują kolor strony bez osobnych reguł. Bursztyn (weryfikacja) i czerwień (błąd) są zarezerwowane. */
+:root{
+  --r:26px; --r-s:16px;
+  --h-start:#17795C; --h-transakcje:#1F6FD1; --h-historia:#5B4BD6; --h-budzet:#5C7700; --h-potrzeby:#C2317F;
+  --h-dlugi:#C4560F; --h-cele:#0B7F93; --h-inwestycje:#8E3BC9; --h-neutral:#3A3935;
+}
+[data-theme=dark]{
+  --bg:#08080A; --surface:#141416; --surface-2:#1F1F23; --line:#27272C;
+  --text:#F5F5F6; --text-2:#BDBDC4; --muted:#85858E;
+  --warn:#F5C451; --warn-fill:#E9B23C; --warn-soft:#33270C;
+  --danger:#FF7B6E; --danger-fill:#F0584A; --danger-soft:#3A1512;
+  --shadow:inset 0 0 0 1px rgba(255,255,255,.055);
+  --h-start:#7CE8B5; --h-transakcje:#6FB2FF; --h-historia:#9D97FF; --h-budzet:#C9F25E; --h-potrzeby:#FF8FCB;
+  --h-dlugi:#FFA066; --h-cele:#5FD9F0; --h-inwestycje:#D793FF; --h-neutral:#E8E8EA;
+}
+html{--accent:var(--h-start)}
+html[data-tab=transakcje]{--accent:var(--h-transakcje)}
+html[data-tab=historia]{--accent:var(--h-historia)}
+html[data-tab=budzet]{--accent:var(--h-budzet)}
+html[data-tab=potrzeby]{--accent:var(--h-potrzeby)}
+html[data-tab=dlugi]{--accent:var(--h-dlugi)}
+html[data-tab=cele]{--accent:var(--h-cele)}
+html[data-tab=inwestycje]{--accent:var(--h-inwestycje)}
+html[data-tab=ustawienia],html[data-tab=powiadomienia]{--accent:var(--h-neutral)}
+html[data-theme]{--accent-soft:color-mix(in srgb,var(--accent) 15%,var(--surface));--accent-ink:#fff}
+html[data-theme=dark]{--accent-ink:#0A0A0B}
+/* poświata strony w kolorze zakładki */
+body::before{content:"";position:fixed;z-index:0;inset:0 0 auto;height:min(460px,60vh);pointer-events:none;background:radial-gradient(70% 100% at 50% 0%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 72%)}
+[data-theme=dark] body::before{background:radial-gradient(70% 100% at 50% 0%,color-mix(in srgb,var(--accent) 24%,transparent),transparent 72%)}
+.app{position:relative;z-index:1}
+/* karty */
+.card{border-radius:var(--r);padding:20px}
+.cols>.col:first-child>.card:first-of-type,.card.glow{background:radial-gradient(95% 75% at 100% 0%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 64%),var(--surface)}
+.verify{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--warn-fill) 70%,transparent);background:radial-gradient(90% 70% at 0% 100%,color-mix(in srgb,var(--warn-fill) 16%,transparent),transparent 62%),var(--surface)!important}
+.h{justify-content:flex-start;font-size:15px;font-weight:650;letter-spacing:-.005em;text-transform:none;color:var(--text);margin-bottom:12px}
+.h>:last-child:not(:first-child){margin-left:auto}
+.h small,.h .link{font-size:12.5px;font-weight:550}
+.h small{color:var(--muted)}
+.card>.h::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px color-mix(in srgb,var(--accent) 70%,transparent)}
+.verify>.h::before{background:var(--warn-fill);box-shadow:0 0 10px color-mix(in srgb,var(--warn-fill) 70%,transparent)}
+.duo .h{font-size:12.5px;letter-spacing:0}
+.big{font-weight:650;letter-spacing:-.04em}
+.kv.total{border-top:1px solid color-mix(in srgb,var(--text) 45%,transparent)}
+/* paski postępu z segmentów */
+.bar{height:16px;border-radius:3px;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--text) 11%,transparent) 0 4px,transparent 4px 8px)}
+.bar.lg{height:22px}.bar.sm{height:8px}
+.bar i,.bar i.cm,.bad .bar i.cm,.bar.bad i.cm,.warn .bar i,.bar.warn i,.bad .bar i,.bar.bad i{border-radius:0;background:repeating-linear-gradient(90deg,var(--bc) 0 4px,transparent 4px 8px)}
+.bar i{--bc:var(--accent)}
+.warn .bar i,.bar.warn i{--bc:var(--warn-fill)}
+.bad .bar i,.bar.bad i{--bc:var(--danger-fill)}
+.bar i.cm,.bad .bar i.cm,.bar.bad i.cm{--bc:color-mix(in srgb,var(--text) 34%,transparent)}
+.bar b{top:-3px;bottom:-3px;opacity:.9}
+/* przyciski, pigułki, pola */
+.btn{border-radius:99px;min-height:48px;padding:0 20px;background:color-mix(in srgb,var(--text) 9%,transparent)}
+.btn.sm{border-radius:99px;min-height:40px;padding:0 16px}
+.btn.primary{background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 26px -10px color-mix(in srgb,var(--accent) 75%,transparent)}
+.btn.ghost{background:none;border:1px solid color-mix(in srgb,var(--text) 16%,transparent)}
+.badge{padding:3px 10px;background:color-mix(in srgb,var(--text) 9%,transparent)}
+.badge.soft{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.seg{border-radius:99px;padding:4px;background:color-mix(in srgb,var(--text) 7%,transparent)}
+.seg button{border-radius:99px}
+.seg button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 20%,var(--surface-2));color:var(--accent);box-shadow:none}
+.fchip{background:color-mix(in srgb,var(--text) 6%,transparent);border-color:transparent}
+.fchip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.note{background:color-mix(in srgb,var(--text) 5.5%,transparent);border-radius:var(--r-s);padding:12px 14px}
+.banner{background:radial-gradient(90% 120% at 100% 0%,color-mix(in srgb,var(--accent) 26%,transparent),transparent 70%),var(--surface);box-shadow:var(--shadow)}
+.chip{border-radius:18px;background:color-mix(in srgb,var(--text) 6%,transparent)}
+dialog{border-radius:30px 30px 0 0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 8%,transparent),0 -20px 60px rgba(0,0,0,.5)}
+.toast{border-radius:99px;padding:12px 18px}
+/* nawigacja: pływająca szklana pigułka; ikony w kolorach zakładek, aktywna z podpisem i poświatą */
+.nav button[data-tab=start]{--tc:var(--h-start)}.nav button[data-tab=transakcje]{--tc:var(--h-transakcje)}.nav button[data-tab=historia]{--tc:var(--h-historia)}.nav button[data-tab=budzet]{--tc:var(--h-budzet)}
+.nav button[data-tab=potrzeby]{--tc:var(--h-potrzeby)}.nav button[data-tab=dlugi]{--tc:var(--h-dlugi)}.nav button[data-tab=cele]{--tc:var(--h-cele)}.nav button[data-tab=inwestycje]{--tc:var(--h-inwestycje)}
+@media (max-width:1099.98px){
+  .app{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+  .nav{left:50%;right:auto;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100% - 20px),480px);display:flex;gap:0;padding:5px;border:0;border-radius:30px;overflow:hidden;
+    background:color-mix(in srgb,var(--surface-2) 70%,transparent);backdrop-filter:saturate(1.8) blur(28px);-webkit-backdrop-filter:saturate(1.8) blur(28px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 9%,transparent),0 14px 40px -10px rgba(0,0,0,.55)}
+  .nav button{flex:1 1 0;min-width:0;min-height:54px;padding:0;display:grid;place-items:center;border-radius:24px;font-size:0;color:color-mix(in srgb,var(--tc) 62%,var(--muted));transition:color .2s}
+  .nav button svg{transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+  .nav button span{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font-size:9.5px;font-weight:700;letter-spacing:.01em;white-space:nowrap;opacity:0;transition:opacity .2s}
+  .nav button[aria-current=page]{color:var(--tc)}
+  .nav button[aria-current=page] svg{transform:translateY(-7px)}
+  .nav button[aria-current=page] span{opacity:1}
+  .nav button[aria-current=page]::after{content:"";position:absolute;left:50%;bottom:-14px;width:64px;height:34px;transform:translateX(-50%);pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--tc) 60%,transparent),transparent);filter:blur(6px)}
+  .nav .dot{top:9px;left:calc(50% + 7px);border-color:transparent}
+  .toast{bottom:calc(92px + env(safe-area-inset-bottom))}
+}
+@media (min-width:1100px){
+  .nav button{color:var(--muted)}
+  .nav button::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--tc);opacity:.75}
+  .nav button[aria-current=page]{background:color-mix(in srgb,var(--tc) 16%,transparent);color:var(--tc)}
+  .nav button[aria-current=page]::before{opacity:1;box-shadow:0 0 10px var(--tc)}
+}
+.gauge{position:relative;width:min(100%,300px);margin:2px auto 0;--gc:var(--accent)}
+.gauge.warn{--gc:var(--warn-fill)}.gauge.bad{--gc:var(--danger-fill)}
+.gauge::before{content:"";position:absolute;inset:14% 10% -6%;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--gc) 26%,transparent),transparent)}
+.gauge svg{position:relative;display:block;width:100%;height:auto;overflow:visible}
+.gauge path{fill:none;stroke-width:15;stroke-linecap:round}
+.g-t{stroke:color-mix(in srgb,var(--text) 10%,transparent)}
+.g-f{stroke:var(--gc);filter:drop-shadow(0 0 7px color-mix(in srgb,var(--gc) 55%,transparent))}
+.g-m{fill:var(--text);stroke:var(--surface);stroke-width:3}
+.g-c{position:absolute;left:0;right:0;top:36%;text-align:center}
+.g-c .big{font-size:clamp(36px,10.5vw,44px)}
+.g-c>small{display:block;margin-top:5px;font-size:13px;color:var(--text-2)}
+.duo .card>.h::before{display:none}
+.h small{text-align:right}
+@media (max-width:1099.98px){
+  .nav button:first-child span{left:8px;transform:none}
+  .nav button:last-child span{left:auto;right:6px;transform:none}
+  .nav button[aria-current=page] .dot{top:3px}
+}
+@media (min-width:1100px) and (max-width:1260px){.nav{gap:2px}.nav button{padding:0 9px;gap:6px;font-size:13px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -593,7 +707,7 @@ const ico=(n,s=22)=>`<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24
 function defaults(){
   return{
     v:2,createdYM:ymNow(),updatedAt:null,
-    settings:{theme:'auto',phase:1,incomes:[{id:'inc1',name:'Wynagrodzenie',amount:0,day:10,from:''}],surplusSources:['Zlecenie','Premia','Inne'],
+    settings:{theme:'dark',themeV:3,phase:1,incomes:[{id:'inc1',name:'Wynagrodzenie',amount:0,day:10,from:''}],surplusSources:['Zlecenie','Premia','Inne'],
       monthCost:0,avgSurplus:0,periodDay:1,simRoll:true,simFuture:false,lastExport:null,lastCat:null,split:[50,30,20],edit:false},
     debts:[],
     categories:[{id:'zycie',name:'Życie codzienne',b:'n'},{id:'mieszkanie',name:'Mieszkanie',b:'n'},{id:'transport',name:'Transport',b:'n'},{id:'zdrowie',name:'Zdrowie',b:'n'},{id:'subs',name:'Subskrypcje',b:'w'},{id:'inne',name:'Zakupy i inne',b:'w'}],
@@ -668,6 +782,8 @@ function invMigrate(s){
 function migrate(s){
   const d=defaults(),st=s.settings=s.settings||{};
   if(!Array.isArray(st.incomes))delete st.incomes;
+  /* v3: ciemny motyw jest bazą — jednorazowo przełączam zapis sprzed zmiany; jasny dalej da się włączyć */
+  if(st.themeV!==3){st.themeV=3;st.theme='dark'}
   s.settings=Object.assign({},d.settings,st);
   for(const k of['debts','categories','items','expenses','debtEvents','goalEvents','reservePays','cardPays'])if(!Array.isArray(s[k]))s[k]=d[k];
   for(const k of['card','sync'])s[k]=Object.assign({},d[k],s[k]&&typeof s[k]==='object'&&!Array.isArray(s[k])?s[k]:null);
@@ -1177,6 +1293,14 @@ function phaseBanner(){
 }
 
 /* ---------- widok: Start ---------- */
+/* Łuk z pięciu segmentów: p = wypełnienie 0..1, mark = znacznik (np. dzisiejszy dzień okresu), tone = '', 'warn' albo 'bad'. */
+function gauge(p,mark,tone,center){
+  const R=92,cx=110,cy=104,a0=150,span=240,N=5,gap=14,seg=(span-gap*(N-1))/N,pt=a=>{const r=a*Math.PI/180;return[(cx+R*Math.cos(r)).toFixed(1),(cy+R*Math.sin(r)).toFixed(1)]};
+  const arc=(s,e)=>{const[x1,y1]=pt(s),[x2,y2]=pt(e);return`M${x1} ${y1}A${R} ${R} 0 0 1 ${x2} ${y2}`};let o='';
+  for(let i=0;i<N;i++){const s=a0+i*(seg+gap),f=clamp((p*N)-i,0,1);o+=`<path class="g-t" d="${arc(s,s+seg)}"/>`;if(f>.04)o+=`<path class="g-f" d="${arc(s,s+seg*f)}"/>`}
+  if(mark!=null){const[x,y]=pt(a0+clamp(mark,0,1)*span);o+=`<circle class="g-m" cx="${x}" cy="${y}" r="5.5"><title>Dzisiejszy dzień okresu</title></circle>`}
+  return`<div class="gauge ${tone||''}"><svg viewBox="0 0 220 164" role="img" aria-label="Wykorzystanie limitów: ${Math.round(p*100)}%">${o}</svg><div class="g-c">${center}</div></div>`;
+}
 function heroCard(b,ym){
   const cur=ym===ymNow(),pdn=perDays(ym),td=dayNum(today())-dayNum(perStart(ym))+1,dl=pdn-td+1;
   const pct=b.varLimit>0?clamp(b.manual/b.varLimit,0,1):0,pace=cur?td/pdn:null;
@@ -1193,9 +1317,8 @@ function heroCard(b,ym){
   const row=(l,v,sub)=>`<div class="kv"><span>${l}${sub?`<small style="display:block">${sub}</small>`:''}</span><span class="am num">${v}</span></div>`;
   return`<section class="card hero ${free<0?'neg':''}">
     <div class="h"><span>${free<0?'Brakuje':'Zostaje'} ${cur?'w tym miesiącu':'— '+ymLabel(ym)}</span>${st==='warn'?'<span class="badge warn">szybsze tempo</span>':''}</div>
-    <div class="big">${fmt(Math.abs(free),0)}<small> zł</small></div>
-    <div class="sub">${free<0?'Tyle zabraknie, jeśli wydasz cały zaplanowany budżet.':'Tyle możesz odłożyć: po ratach, kosztach stałych i całym zaplanowanym budżecie.'}</div>
-    <div class="bar lg ${st}"><i style="width:${pct*100}%"></i>${pace!=null?`<b style="left:${pace*100}%" title="Dzisiejszy dzień miesiąca"></b>`:''}</div>
+    ${gauge(pct,pace,st,`<div class="big">${fmt(Math.abs(free),0)}<small> zł</small></div><small>${fmt(pct*100,0)}% limitów wydane</small>`)}
+    <div class="sub" style="text-align:center">${free<0?'Tyle zabraknie, jeśli wydasz cały zaplanowany budżet.':'Tyle możesz odłożyć: po ratach, kosztach stałych i całym zaplanowanym budżecie.'}</div>
     <div class="meta">${b.left<0?`<span style="color:var(--danger);font-weight:600">Limity przekroczone o ${zl(-b.left)}</span>`:`W limitach do wydania: <strong>${zl(b.left)}</strong> z ${zl(b.varLimit)}${cur&&b.left>0?` · ${zl(b.left/dl,0)} dziennie przez ${dl} ${plural(dl,'dzień','dni','dni')}`:''}`}</div>
     <details class="hist" data-open="hero" ${U.open.has('hero')?'open':''}><summary>Jak to policzone</summary>
       ${row('Wpływy','+'+zl(inc.total),inc.extra>0?`stałe ${zl(inc.base,0)} + nadwyżki ${zl(inc.extra,0)}`:'')}
@@ -2998,10 +3121,10 @@ const VIEWS={start:vStart,transakcje:vTransakcje,historia:vHistoria,budzet:vBudz
 function applyTheme(){
   const t=S.settings.theme,dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme=dark?'dark':'light';
-  $('meta[name=theme-color]').content=dark?'#101110':'#F4F2EC';
+  $('meta[name=theme-color]').content=dark?'#08080A':'#F4F2EC';
 }
 function render(){
-  _sim=null;applyTheme();
+  _sim=null;applyTheme();document.documentElement.dataset.tab=U.tab;
   $('#hdr').innerHTML=headerHTML();$('#view').innerHTML=(S.settings.edit&&U.tab!=='ustawienia'?'<div class="editbar"><span>Tryb edycji — stuknij podkreśloną kwotę, żeby ją sprawdzić lub zmienić</span><button class="btn sm" data-act="editOff">Wyłącz</button></div>':'')+VIEWS[U.tab]();$('#nav').innerHTML=navHTML();
   const nv=$('#nav'),nc=$('[aria-current=page]',nv);if(nc&&nv.scrollWidth>nv.clientWidth+2){const a=nc.offsetLeft,b=a+nc.offsetWidth;if(a<nv.scrollLeft||b>nv.scrollLeft+nv.clientWidth)nv.scrollLeft=a-(nv.clientWidth-nc.offsetWidth)/2}
   drawCharts();

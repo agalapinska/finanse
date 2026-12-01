@@ -81,6 +81,13 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 - Zakup z Potrzeb można podpiąć pod operację („Więcej ustawień” → „To zakup z Potrzeb”): `buys[].lid`.
 - Dolny pasek ma 8 zakładek i na wąskim ekranie przewija się w bok; nową zakładkę dopisuj do `TABS`, `VIEWS` i (jeśli nie jest miesięczna) do listy w `headerHTML`.
 
+## Wygląd (warstwa v3)
+
+- Bazą jest ciemny motyw (`settings.theme:'dark'`, jednorazowe przełączenie przez `themeV`); jasny nadal działa i każdą zmianę stylu trzeba sprawdzić w obu.
+- Każda zakładka ma własny akcent: zmienne `--h-<zakładka>` (osobne wartości dla jasnego i ciemnego), a `render()` ustawia `html[data-tab]`, które podstawia je pod `--accent`. Komponenty korzystają wyłącznie z `--accent` — nie wpisuj kolorów zakładek na sztywno. Bursztyn (`--warn*`, „do weryfikacji”) i czerwień (`--danger*`) są zarezerwowane dla stanów. Nowa zakładka = nowa zmienna `--h-…`, reguła `html[data-tab=…]` i `.nav button[data-tab=…]{--tc}`.
+- Stałe elementy języka: poświata strony i pierwszej karty w kolorze zakładki, kropka akcentu przed tytułem karty, paski postępu z segmentów (`.bar`), przyciski-pigułki, pływająca szklana nawigacja (na telefonie same ikony, podpis tylko przy aktywnej), łuk z segmentów `gauge()` na Starcie.
+- Style tej warstwy są na końcu `<style>` (od komentarza „Warstwa wizualna v3”) i nadpisują wcześniejsze reguły — dopisuj tam, nie wyżej.
+
 ## Karta kredytowa
 
 Tryb „płacę kartą i co miesiąc spłacam cały wyciąg” (`S.card`, `S.cardPays`).
