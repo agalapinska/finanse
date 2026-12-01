@@ -112,6 +112,14 @@ Przycisk „+ Wydatek” w łuku na Starcie (`ACT.heroAdd`) dodaje od razu opera
 
 Źródło dochodu z `i.fv={tax,zus}` (pole wyboru w edycji dochodu) działa „z faktury”: w Budżecie → Dochód użytkowniczka wpisuje kwotę FV za okres (`months[ym].fv[id]`, `ACT.fvEdit`). `income(ym)` liczy „na rękę” = FV − `tax`% − `zus`; do wysokości planu (`i.amount`) to stały wpływ, reszta trafia do `income().auto` i `extra` jako automatyczna nadwyżka (widzi ją też `surplusInfo`). Bez wpisanej faktury obowiązuje plan. ZUS jest u niej osobnym kosztem stałym — potrącenie `zus` zostaje 0, żeby nie liczyć go dwa razy.
 
+## Dwie liczby gotówki, konta, pasek wpływów
+
+- `cashNow()` zwraca obie liczby, o które prosiła użytkowniczka: `total` — suma sald kont z podaną kotwicą (konta i oszczędności, bez długów) oraz `period` — **do wydania w tym okresie rozliczeniowym** = stan konta do wydatków + wpływy planowane do końca okresu − zaplanowane niezapłacone. `after` = `period` − niewykorzystane limity. Pokazuj zawsze obie; nie zastępuj jednej drugą.
+- Te liczby są w liczniku na Starcie i w nagłówku każdej innej zakładki (`balChip`: wiersz pod nagłówkiem na telefonie, plakietka w pasku na szerokim ekranie).
+- `cashCard()` na Starcie: konta z saldami, „Razem na kontach”, konta bez salda w rozwijanej liście; saldo ustawia `ACT.balEdit({acc})`.
+- `flowBar(b,pc)` na górze „Wyliczenia okresu”: raty, koszty stałe i rezerwy, wydatki zmienne, zaplanowane niezapłacone, reszta — w procentach wpływów okresu.
+- W Budżecie kategoria bez limitu zmiennego ma przycisk „+ Dodaj limit” (`ACT.limitAdd`), który dopisuje pozycję `type:'var'`.
+
 ## Wyliczenie okresu (Start)
 
 **Zasada użytkowniczki (2026-12-01): do rachunku wchodzi tylko to, co oznaczone jako zapłacone.** `periodCalc(b,ym)` liczy wynik okresu z zapłaconych rat (`payments().paid`), zapłaconych kosztów stałych (`fixPaid`: podpięte w Historii, odhaczone w Płatnościach albo z kwotą wpisaną w oknie pozycji), wpłaconego słoika, rezerw, całego budżetu zmiennego i jednorazowych. Niezapłacone pozycje planu są w `pending` i pokazują się osobno („po ich zapłaceniu zostanie…”) — nie odejmuj ich od głównej liczby. `calcCard` bierze liczby wyłącznie z `periodCalc`; licznik na górze — patrz „Licznik na Starcie”.

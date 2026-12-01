@@ -720,6 +720,22 @@ details.cat summary.bc{display:flex;align-items:center;gap:14px;padding:14px 0}
 .bar.soft{height:8px;border-radius:99px;background:color-mix(in srgb,var(--text) 12%,transparent)}
 .bar.soft i{border-radius:99px;background-image:none}
 .bar.soft b{top:-4px;bottom:-4px}
+.hero-after span small{display:block;font-weight:500;font-size:12px;margin-top:2px}
+.hero-after.sec{margin-top:6px;background:color-mix(in srgb,var(--text) 5%,transparent);font-size:14px}
+.hero-after.sec b{font-size:16px;color:var(--text-2)}.hero-after.sec.neg{background:color-mix(in srgb,var(--danger-fill) 10%,transparent)}.hero-after.sec.neg b{color:var(--danger)}
+.hbal{display:flex;gap:14px;align-items:center;text-align:left}
+.hbal span{display:grid;line-height:1.15}.hbal small{font-size:10.5px;color:var(--muted)}.hbal b{font-size:14px;font-weight:700}
+.hbal.in{display:none}
+.hbal.row{flex:1 0 100%;margin-top:2px;padding:6px 12px;border-radius:14px;background:color-mix(in srgb,var(--accent) 9%,transparent);justify-content:space-between}
+.hdr{flex-wrap:wrap}
+@media (min-width:1100px){.hbal.row{display:none}}
+@media (min-width:1300px){.hbal.in{display:flex;margin-right:10px;padding:5px 12px;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,transparent)}}
+@media (min-width:1100px) and (max-width:1299.98px){.hbal.in{display:flex;margin-right:6px}.hbal.in span:nth-child(3){display:none}}
+.lim-add{display:inline-block;margin-top:3px;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:650;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.flow{display:flex;height:14px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--text) 10%,transparent);gap:2px}
+.flow i{display:block;min-width:3px}
+.flow-lg{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 4px;font-size:12.5px;color:var(--text-2)}
+.flow-lg span{display:inline-flex;align-items:center;gap:6px}.flow-lg i{width:9px;height:9px;border-radius:3px}.flow-lg b{color:var(--text)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -1405,6 +1421,10 @@ function cloudCard(){
 
 /* ---------- widok: nagłówek, nawigacja ---------- */
 const TABS=[['start','Start','home'],['transakcje','Transakcje','tx'],['historia','Historia','hist'],['budzet','Budżet','budget'],['potrzeby','Potrzeby','need'],['dlugi','Długi','debt'],['cele','Cele','goal'],['inwestycje','Inwestycje','inv']];
+function balChip(cls){
+  const c=U.tab==='start'?null:cashNow();if(!c)return'';
+  return`<button class="hbal ${cls}" data-act="tab" data-tab="start" aria-label="Zostało ${zl(c.bal,0)}, do wydania w tym okresie ${zl(c.period,0)}"><span><small>na koncie</small><b class="num">${zl(c.bal,0)}</b></span><span><small>do wydania w okresie</small><b class="num" ${c.period<0?'style="color:var(--danger)"':''}>${zl(c.period,0)}</b></span>${c.n>1?`<span><small>razem na kontach</small><b class="num">${zl(c.total,0)}</b></span>`:''}</button>`;
+}
 function headerHTML(){
   const dark=document.documentElement.dataset.theme==='dark',monthly=!['cele','inwestycje','ustawienia','historia','potrzeby','powiadomienia'].includes(U.tab);
   return`  <div class="month">${monthly?`
@@ -1412,10 +1432,10 @@ function headerHTML(){
     <b>${perLabel(U.ym)}</b>
     <button class="ib" data-act="month" data-d="1" aria-label="Następny miesiąc">${ico('r')}</button>`:U.tab==='ustawienia'?'<b class="ttl" style="text-align:left;padding-left:4px">Ustawienia</b>':''}
   </div>
-  <div class="hr">${monthly&&U.ym!==ymNow()?`<button class="btn sm" data-act="monthNow">Dziś</button>`:''}
+  <div class="hr">${balChip('in')}${monthly&&U.ym!==ymNow()?`<button class="btn sm" data-act="monthNow">Dziś</button>`:''}
     <button class="ib thm" data-act="theme" aria-label="${dark?'Włącz jasny motyw':'Włącz ciemny motyw'}">${ico(dark?'sun':'moon')}</button>
     <button class="ib" data-act="tab" data-tab="powiadomienia" aria-label="Powiadomienia" ${U.tab==='powiadomienia'?'style="color:var(--accent)"':''}>${ico('bell')}${notifs().length?'<i class="dot"></i>':''}</button>
-    <button class="ib" data-act="tab" data-tab="ustawienia" aria-label="Ustawienia${pending().length?` — ${pending().length} do weryfikacji`:''}" ${U.tab==='ustawienia'?'style="color:var(--accent)"':''}>${ico('set')}${pending().length?'<i class="dot"></i>':''}</button></div>`;
+    <button class="ib" data-act="tab" data-tab="ustawienia" aria-label="Ustawienia${pending().length?` — ${pending().length} do weryfikacji`:''}" ${U.tab==='ustawienia'?'style="color:var(--accent)"':''}>${ico('set')}${pending().length?'<i class="dot"></i>':''}</button></div>${balChip('row')}`;
 }
 function navHTML(){
   const n=revQueue().length;
@@ -1497,6 +1517,31 @@ function phaseBanner(){
 /* Stan konta: a.bal={date,amount} podany przez użytkowniczkę + operacje z Historii po tej dacie. */
 function accBal(a){return a&&a.bal?r2((+a.bal.amount||0)+sum(S.ledger.filter(l=>l.bank===a.name&&(l.date>a.bal.date||(l.date===a.bal.date&&(l.at||0)>(a.bal.at||0)))),l=>l.amount)):null}
 const mainAcc=()=>S.accounts.find(a=>a.name===S.settings.mainAcc&&a.bal)||S.accounts.find(a=>a.bal)||null;
+/* Dwie liczby gotówki. total = suma sald kont z podanym stanem (konta i oszczędności).
+   period = do wydania do końca bieżącego okresu = stan konta do wydatków + wpływy planowane do końca okresu − zaplanowane niezapłacone (raty, koszty stałe, słoik). */
+const cashAccs=()=>S.accounts.filter(a=>a.kind==='konto'||a.kind==='oszczędności');
+function cashNow(){
+  const m=mainAcc();if(!m)return null;const now=ymNow(),b=budget(now),pc=periodCalc(b,now),bal=accBal(m),withBal=cashAccs().filter(a=>a.bal);
+  const incLeft=r2(sum(pc.inc.rows.filter(r=>r.day&&perDate(now,r.day)>today()),r=>r.amount)),remain=r2(sum(b.cats,c=>Math.max(0,c.varLimit-c.manual)));
+  const period=r2(bal+incLeft-pc.pending),days=Math.max(1,dayNum(perEnd(now))-dayNum(today())+1);
+  return{main:m,bal,total:r2(sum(withBal,a=>accBal(a))),n:withBal.length,incLeft,pending:pc.pending,period,days,remain,after:r2(period-remain),b,pc};
+}
+function cashCard(){
+  const accs=cashAccs();if(!accs.length)return'';const m=mainAcc(),w=accs.filter(a=>a.bal).sort((a,z)=>(z===m)-(a===m)||accBal(z)-accBal(a)),o=accs.filter(a=>!a.bal),tot=r2(sum(w,a=>accBal(a)));
+  const row=a=>`<button class="row" data-act="balEdit" data-acc="${esc(a.name)}"><span class="rt"><b>${esc(a.name)}</b><small>${esc(a.kind)}${a===m?' · konto do wydatków':''}${a.bal?` · stan z ${dLabel(a.bal.date)}`:''}</small></span><span class="am num">${a.bal?zl(accBal(a)):'<span class="badge">podaj saldo</span>'}</span></button>`;
+  return`<section class="card"><div class="h"><span>Konta</span><small>${w.length?`razem ${zl(tot)}`:''}</small></div>
+    <div class="list">${w.map(row).join('')}</div>
+    ${w.length?`<div class="kv total"><span>Razem na kontach</span><span class="am num">${zl(tot)}</span></div>`:''}
+    ${o.length?`<details class="hist" data-open="accs" ${U.open.has('accs')?'open':''}><summary>Konta bez podanego salda (${o.length})</summary><div class="list">${o.map(row).join('')}</div></details>`:''}
+    <div class="note">Saldo wpisujesz z aplikacji banku; operacje, które dojdą w Historii po tej dacie, zmieniają je same. Długi i karty kredytowe są osobno, w zakładce Długi.</div></section>`;
+}
+/* Pasek: na co rozchodzą się wpływy okresu — raty, koszty stałe, wydatki zmienne, zaplanowane niezapłacone i reszta. */
+function flowBar(b,pc){
+  const inc=pc.inc.total,parts=[['Raty',pc.ratyPaid,'var(--c8)'],['Koszty stałe i rezerwy',r2(pc.fixPaid+b.res+pc.jarPaid),'var(--c1)'],['Wydatki zmienne',r2(b.manual+b.once),'var(--c3)'],['Zaplanowane, niezapłacone',pc.pending,'var(--c21)']].filter(x=>x[1]>0.5);
+  const used=sum(parts,x=>x[1]),rest=r2(inc-used),base=Math.max(inc,used)||1;if(rest>0.5)parts.push(['Zostaje',rest,'var(--accent)']);
+  return`<div class="flow" role="img" aria-label="Podział wpływów okresu">${parts.map(x=>`<i style="width:${x[1]/base*100}%;background:${x[2]}" title="${x[0]}: ${zl(x[1],0)}"></i>`).join('')}</div>
+    <div class="flow-lg">${parts.map(x=>`<span><i style="background:${x[2]}"></i>${x[0]} <b class="num">${zl(x[1],0)}</b>${inc>0?` <small>${fmt(x[1]/inc*100,0)}%</small>`:''}</span>`).join('')}${rest<-0.5?`<span style="color:var(--danger);font-weight:600">ponad wpływy o ${zl(-rest,0)}</span>`:''}</div>`;
+}
 /* Średnie wydatki zmienne kategorii z 3 ostatnich pełnych okresów — liczone dopiero, gdy są 3 okresy od startu rzetelnych danych (settings.estFrom). */
 function catAvg(id){
   const from=S.settings.estFrom||'2026-11',now=ymNow(),ps=[1,2,3].map(i=>ymAdd(now,-i)).filter(k=>k>=from);if(ps.length<3)return null;
@@ -1530,6 +1575,7 @@ function calcCard(b,ym){
   const nad=S.debtEvents.filter(e=>e.kind==='nadplata'&&inYM(e)),cus=S.goalEvents.filter(e=>e.goal==='cushion'&&inYM(e)),inv=S.ledger.filter(l=>l.type==='inwest'&&inYM(l));
   const ex=S.expenses.filter(e=>inYM(e)&&cat(e.cat)&&!e.fx),led=sum(ex.filter(e=>e.lid),e=>e.amount),off=sum(ex.filter(e=>e.off),e=>e.amount),man=sum(ex.filter(e=>!e.lid&&!e.off),e=>e.amount);
   return`<section class="card calc"><div class="h"><span>Wyliczenie okresu</span><small>${perLabel(ym)}</small></div>
+    ${flowBar(b,pc)}
     ${H('Wpływy','+'+zl(inc.total))}
     ${inc.rows.map(r=>R(esc(r.name),r.day?`stały · ${r.day}. dnia`:'stały','+'+zl(r.amount))).join('')}
     ${inc.auto.map(a=>R('Nadwyżka z faktury · '+esc(a.name),'policzona sama','+'+zl(a.amount))).join('')}
@@ -1572,16 +1618,16 @@ function heroCard(b,ym){
     <div class="sub">Ustaw limity kategorii, a zobaczysz tutaj, ile zostało do końca miesiąca.</div><div class="btns"><button class="btn sm primary" data-act="tab" data-tab="budzet">Ustaw budżet</button></div></section>`;
   /* Główna liczba: realny stan konta do wydatków (kotwica + operacje po niej). Pod spodem: co zostanie, jeśli wykorzystasz
      wszystkie limity i zapłacisz wszystko, co zaplanowane. Bez podanego stanu konta — wynik rachunku okresu (periodCalc). */
-  const pc=periodCalc(b,ym),acc=cur?mainAcc():null,bal=acc?accBal(acc):null;
+  const cn=cur?cashNow():null,pc=cn?cn.pc:periodCalc(b,ym),acc=cn?cn.main:null,bal=cn?cn.bal:null;
   const parts=b.cats.map((c,i)=>({c,i,name:c.name,color:CC(i),limit:c.varLimit,spent:c.manual,w:Math.max(c.varLimit,c.manual),left:r2(c.varLimit-c.manual)})).filter(x=>x.w>0.5);
-  const remain=r2(sum(parts,x=>Math.max(0,x.left))),incLeft=cur?r2(sum(pc.inc.rows.filter(r=>r.day&&perDate(ym,r.day)>today()),r=>r.amount)):0;
-  const main=bal!=null?bal:pc.free,after=bal!=null?r2(bal+incLeft-remain-pc.pending):pc.after;
+  const remain=r2(sum(parts,x=>Math.max(0,x.left))),main=cn?bal:pc.free,after=cn?cn.after:pc.after;
   const ord=x=>x.left>0.5?0:x.left<-0.5?2:1,rows=[...parts].sort((x,y)=>ord(x)-ord(y)||y.left-x.left);
   return`<section class="card hero ${main<0?'neg':''}">
-    <div class="h"><span>${main<0?'Brakuje':'Zostało'}${cur?'':' — '+ymLabel(ym)}</span>${st==='warn'?'<span class="badge warn">szybsze tempo</span>':''}${cur?`<button class="link" data-act="balEdit">${bal!=null?'zmień stan konta':'podaj stan konta'}</button>`:''}</div>
-    ${gaugeCats(parts,pace,`<div class="big">${fmt(Math.abs(main),0)}<small> zł</small></div><small>${bal!=null?`${esc(acc.name)} · stan z ${dLabel(acc.bal.date)}`:'wynik rachunku okresu'}</small>`)}
-    <div class="hero-after ${after<0?'neg':''}"><span>Gdybyś wykorzystała wszystko</span><b class="num">${after<0?'−':''}${zl(Math.abs(after))}</b></div>
-    <div class="meta" style="text-align:center;margin-top:6px">limity do wykorzystania ${zl(remain,0)} · zaplanowane niezapłacone ${zl(pc.pending,0)}${incLeft>0.5?` · wpływy do końca okresu +${zl(incLeft,0)}`:''}</div>
+    <div class="h"><span>${main<0?'Brakuje':'Zostało'}${cur?'':' — '+ymLabel(ym)}</span>${st==='warn'?'<span class="badge warn">szybsze tempo</span>':''}${cur?`<button class="link" data-act="balEdit">${cn?'zmień stan konta':'podaj stan konta'}</button>`:''}</div>
+    ${gaugeCats(parts,pace,`<div class="big">${fmt(Math.abs(main),0)}<small> zł</small></div><small>${cn?`${esc(acc.name)} · stan z ${dLabel(acc.bal.date)}`:'wynik rachunku okresu'}</small>`)}
+    ${cn?`<div class="hero-after ${cn.period<0?'neg':''}"><span>Do wydania w tym okresie<small>do ${dLabel(perEnd(ym))} · ${cn.period>0?`ok. ${zl(cn.period/cn.days,0)} dziennie przez ${cn.days} ${plural(cn.days,'dzień','dni','dni')}`:'po opłaceniu tego, co zaplanowane'}</small></span><b class="num">${cn.period<0?'−':''}${zl(Math.abs(cn.period))}</b></div>`:''}
+    <div class="hero-after sec ${after<0?'neg':''}"><span>Gdybyś wykorzystała wszystkie limity</span><b class="num">${after<0?'−':''}${zl(Math.abs(after))}</b></div>
+    <div class="meta" style="text-align:center;margin-top:6px">${cn?`razem na kontach ${zl(cn.total,0)} · `:''}limity do wykorzystania ${zl(remain,0)} · zaplanowane niezapłacone ${zl(pc.pending,0)}${cn&&cn.incLeft>0.5?` · wpływy do końca okresu +${zl(cn.incLeft,0)}`:''}</div>
     <div class="lg">${rows.map(x=>{const av=catAvg(x.c.id);return`<button class="lgr ${x.left>0.5?'has':x.limit>0&&x.left<-0.5?'over':''}" data-act="insTx" data-id="${x.c.id}"><i style="background:${x.color}"></i><span class="rt"><b>${esc(x.name)}</b><small>wydano ${zl(x.spent,0)}${x.limit>0?` z ${zl(x.limit,0)}`:' · bez limitu'}${av!=null?` · zwykle ${zl(av,0)}`:''}</small></span><span class="lv num">${x.left>0.5?`zostało <b>${zl(x.left)}</b>`:x.left<-0.5?(x.limit>0?`ponad o ${zl(-x.left)}`:zl(x.spent)):'wykorzystany'}</span></button>`}).join('')}</div>
   </section>`;
 }
@@ -1714,7 +1760,7 @@ function vStart(){
   const ym=U.ym,b=budget(ym);
   return`<div class="col" style="margin-bottom:12px">${phaseBanner()}</div>
   <div class="cols"><div class="col">${setupCard()}${heroCard(b,ym)}${calcCard(b,ym)}${verifyCard()}${dupCard()}<div class="duo">${targetCard()}${nextPayCard()}</div>${surplusBanner(ym)}${revBanner()}${quickCard(b,ym)}</div>
-  <div class="col">${quarCard()}${cardCard(ym)}${recentCard(ym)}${S.expenses.length?insCard(2):''}${paymentsCard(ym)}</div></div>
+  <div class="col">${cashCard()}${quarCard()}${cardCard(ym)}${recentCard(ym)}${S.expenses.length?insCard(2):''}${paymentsCard(ym)}</div></div>
   <div class="col" style="margin-top:12px">${periodFoot()}</div>`;
 }
 
@@ -1748,7 +1794,7 @@ function budgetCard(b,ym){
       <div class="bc-main"><div class="bc-top"><i class="bc-dot" style="background:${CC(ci)}"></i><b>${esc(c.name)}</b>${over?'<span class="badge bad">PONAD</span>':''}</div>
         <div class="bc-bar"><div class="bar soft"><i style="width:${p*100}%;background:${CC(ci)}"></i>${pe!=null&&c.est>c.done+0.5?`<b style="left:${pe*100}%" title="Szacowane na koniec okresu"></b>`:''}</div><span class="bc-pct num">${pct!=null?pct+'%':'—'}</span></div>
         ${over?`<div class="meta" style="color:var(--danger);font-weight:600">ponad założenie o ${zl(c.done-c.limit,0)}</div>`:c.limit>0&&c.est>c.limit+0.5?`<div class="meta" style="color:var(--warn);font-weight:600">szacunek na koniec okresu ${zl(c.est,0)} — ponad założenie o ${zl(c.est-c.limit,0)}</div>`:c.est>c.done+0.5?`<div class="meta">szacunek na koniec okresu ${zl(c.est,0)}</div>`:''}</div>
-      <div class="bc-am num"><b>${zl(c.done,0)}</b><small>${c.limit>0?'/ '+zl(c.limit,0):'bez limitu'}</small></div></summary>
+      <div class="bc-am num"><b>${zl(c.done,0)}</b>${c.limit>0?`<small>/ ${zl(c.limit,0)}</small>`:''}${c.varLimit<=0&&(c.manual>0||c.limit<=0)?`<button class="lim-add" data-act="limitAdd" data-cat="${c.id}">+ Dodaj limit</button>`:''}</div></summary>
       <div class="items">${c.rows.map(({it,plan,act,paid,est})=>{
         const fs=it.type==='fix'?fixStat(it.id):null,tp=(it.type==='fix'?'stały':it.type==='res'?'rezerwa':'limit')+(fs&&fs.n?` · śr. ${zl(fs.avg,0)} z ${fs.n} ${plural(fs.n,'okresu','okresów','okresów')}`:'');
         const chg=it.nextAmount!=null&&validYM(it.nextFrom)&&ym<it.nextFrom?` → ${zl(it.nextAmount)} od ${dLabel(perStart(it.nextFrom))}${it.amount>0?` (${it.nextAmount>=it.amount?'+':'−'}${fmt(Math.abs(it.nextAmount/it.amount-1)*100,0)}%)`:''}`:'';
@@ -2506,12 +2552,20 @@ const ACT={
     if(x.row)S.ledger.push(x.row);else S.expenses.push(x.e);S.dupLog=S.dupLog.filter(z=>z!==x);ledSyncAll(S);$('#sheet').close();done();toast('Przywrócono ręczny wpis — to dwa osobne wydatki');
   },
   splitClear(d){const l=S.ledger.find(x=>x.id===d.id);if(!l)return;const was=l.split;delete l.split;ledSyncAll(S);$('#sheet').close();done();toast('Podział usunięty — operacja liczy się w jednej kategorii',{label:'Cofnij',fn(){l.split=was;ledSyncAll(S);done()}})},
-  balEdit(){
-    const accs=S.accounts.filter(a=>a.kind==='konto'),cur=mainAcc()||accs.find(a=>a.name===S.settings.lastBank)||accs[0];if(!accs.length){toast('Najpierw dodaj konto w Ustawieniach');return}
-    sheet({title:'Stan konta do wydatków',desc:'Wpisz saldo z aplikacji banku. Licznik na Starcie pokaże tę kwotę i sam odejmie operacje, które dojdą w Historii po tej dacie.',fields:[
+  balEdit(d){
+    const accs=cashAccs(),cur=(d&&d.acc&&accs.find(a=>a.name===d.acc))||mainAcc()||accs.find(a=>a.name===S.settings.lastBank)||accs[0];if(!accs.length){toast('Najpierw dodaj konto w Ustawieniach');return}
+    sheet({title:'Stan konta',desc:'Wpisz saldo z aplikacji banku. Operacje, które dojdą w Historii po tej dacie, zmienią je same.',fields:[
       {k:'acc',label:'Konto',type:'select',opts:accs.map(a=>[a.name,a.name]),value:cur?.name},
-      {k:'amount',label:'Saldo',type:'amount',value:cur&&cur.bal?accBal(cur):'',req:1,auto:1,half:1},{k:'date',label:'Stan na dzień',type:'date',value:today(),req:1,half:1}],
-      onSubmit(v){const a=S.accounts.find(x=>x.name===v.acc);if(!a)return false;a.bal={date:v.date,amount:v.amount,at:Date.now()};S.settings.mainAcc=a.name}});
+      {k:'amount',label:'Saldo',type:'amount',value:cur&&cur.bal?accBal(cur):'',req:1,auto:1,half:1},{k:'date',label:'Stan na dzień',type:'date',value:today(),req:1,half:1},
+      {k:'main',label:'To konto do wydatków — z niego liczę „Zostało” i „do wydania w okresie”',type:'check',value:!mainAcc()||cur===mainAcc()}],
+      onSubmit(v){const a=S.accounts.find(x=>x.name===v.acc);if(!a)return false;a.bal={date:v.date,amount:v.amount,at:Date.now()};if(v.main)S.settings.mainAcc=a.name},
+      onDelete:cur&&cur.bal?()=>{delete cur.bal;if(S.settings.mainAcc===cur.name)S.settings.mainAcc='';done()}:null,delLabel:'Usuń saldo tego konta'});
+  },
+  limitAdd(d){
+    const c=cat(d.cat);if(!c)return;const sp=budget(U.ym).cats.find(x=>x.id===c.id).manual,av=catAvg(c.id);
+    sheet({title:`Limit — ${esc(c.name)}`,desc:`W tym okresie wydano tu ${zl(sp)}${av!=null?`, zwykle ok. ${zl(av,0)}`:''}. Limit to kwota na cały okres rozliczeniowy.`,submit:'Ustaw limit',fields:[
+      {k:'amount',label:'Limit na okres',type:'amount',value:Math.ceil((av!=null?av:sp)/50)*50||'',req:1,min:1,auto:1}],
+      onSubmit(v){S.items.push({id:uid(),cat:c.id,name:'Limit',amount:v.amount,type:'var',day:null,note:''})}});
   },
   /* Szybki wydatek z licznika: od razu operacja w Historii na koncie do wydatków (man:true = wpisana ręcznie, czeka na wyciąg), więc stan konta spada od ręki. */
   heroAdd(){

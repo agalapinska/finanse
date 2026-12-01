@@ -151,7 +151,7 @@ r=await page.evaluate(()=>{
     const b1=budget(ym),m1=k=>b1.cats.find(x=>x.id===k).manual,pe=S.expenses.filter(e=>e.lid==='spL');res.split=pe.length===2&&r2(m1(c)-m0(c))===60&&r2(m1(c2)-m0(c2))===40&&pe.every(e=>e.part!=null);
     ACT.splitClear({id:'spL'});const b2=budget(ym);res.splitOff=S.expenses.filter(e=>e.lid==='spL').length===1&&r2(b2.cats.find(x=>x.id===c).manual-m0(c))===100}
   {const ym=ymNow(),ac={id:'a-bal',name:'Konto testowe',kind:'konto',rules:[]};S.accounts.push(ac);ac.bal={date:addDays(today(),-1),amount:500};S.settings.mainAcc=ac.name;S.ledger.push({id:'balL',date:today(),bank:ac.name,amount:-20,title:'Po kotwicy',note:'',type:'zakup',cat:c,other:'',inB:true});ledSyncAll(S);
-    const hb=budget(ym),hh=heroCard(hb,ym),pcc=periodCalc(hb,ym),rem=r2(sum(hb.cats,k=>Math.max(0,k.varLimit-k.manual)));res.bal=accBal(ac)===480&&/Zostało|Brakuje/.test(hh)&&hh.includes('480')&&/Gdybyś wykorzystała wszystko/.test(hh)&&hh.includes('class="gauge cats"')&&(rem<=0.5||/zostało <b>/.test(hh))&&catAvg(c)===null}
+    const hb=budget(ym),hh=heroCard(hb,ym),pcc=periodCalc(hb,ym),rem=r2(sum(hb.cats,k=>Math.max(0,k.varLimit-k.manual)));res.bal=accBal(ac)===480&&/Zostało|Brakuje/.test(hh)&&hh.includes('480')&&/Gdybyś wykorzystała wszystkie limity/.test(hh)&&/Do wydania w tym okresie/.test(hh)&&hh.includes('class="gauge cats"')&&(rem<=0.5||/zostało <b>/.test(hh))&&catAvg(c)===null}
   {const pp=phaseProg(),g=[1,2,3,4].map(phaseGuide);U.tab='cele';render();const cv=document.querySelector('#view').innerHTML;res.phase=pp.total>=0&&pp.total<=1&&g.every(x=>Array.isArray(x)&&x.length>0)&&/Postęp planu/.test(cv)&&/class="pg"/.test(cv)}
   {const ins=insights();if(ins.length){const x=ins[0],n0=ins.length;ACT.insGo({id:x.id});const sh=document.querySelector('#sheet');if(sh.open)sh.close();res.insRead=S.insRead[x.id]===1&&insights().length===n0&&/class="ins [a-z]+ read"/.test(insCard(0))}else res.insRead=true}
   {const ym=ymNow(),ii=S.settings.incomes[0],mm=M(ym),pl=ii.amount,t0=income(ym).total,r0=income(ym).rows.find(r=>r.id===ii.id).amount;ii.fv={tax:10,zus:100};mm.fv={[ii.id]:pl+3000};
@@ -162,6 +162,10 @@ r=await page.evaluate(()=>{
     res.quick=hasBtn&&mr.man===true&&mr.bank===ac.name&&accBal(ac)===258.63&&S.expenses.some(e=>e.lid===mr.id);
     S.ledger.push({id:'stmtQ',date:today(),bank:ac.name,amount:-41.37,title:'PIEKARNIA SP',note:'',type:'zakup',cat:'',other:'',inB:false});const du=dupAuto();
     res.quickMerge=!!du&&!S.ledger.includes(mr)&&S.ledger.find(l=>l.id==='stmtQ').cat===mr.cat&&S.ledger.find(l=>l.id==='stmtQ').inB===true&&S.dupLog.some(x=>x.row&&x.row.id===mr.id)}
+  {const cn=cashNow(),ym=ymNow();res.cash=!!cn&&r2(cn.period)===r2(cn.bal+cn.incLeft-cn.pending)&&r2(cn.after)===r2(cn.period-cn.remain)&&cn.total>=cn.bal-0.01;
+    U.tab='budzet';render();res.chip=/do wydania w okresie/.test(document.querySelector('#hdr').innerHTML);U.tab='start';render();res.chipStart=!/do wydania w okresie/.test(document.querySelector('#hdr').innerHTML)&&/Razem na kontach/.test(document.querySelector('#view').innerHTML)&&/class="flow"/.test(document.querySelector('#view').innerHTML);
+    const nc={id:'limC',name:'Bez limitu test',b:'w'};S.categories.push(nc);U.tab='budzet';render();const hasBtn=!!document.querySelector('[data-act=limitAdd][data-cat=limC]');ACT.limitAdd({cat:'limC'});const f=document.querySelector('#sheet form');f.elements.amount.value='250';f.requestSubmit();
+    res.limit=hasBtn&&budget(ym).cats.find(k=>k.id==='limC').varLimit===250}
   U.tab='transakcje';U.tx.seg='wnioski';render();res.impCard=document.querySelector('#view').innerHTML.includes('data-chart="imp"');
   U.tab='start';render();return res});
 ok(Object.values(r).every(Boolean),'inwestycje (pozycja, pula, rozdzielenie, wycena, widget w Celach), duplikaty, rata z Historii zamiast odhaczenia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
