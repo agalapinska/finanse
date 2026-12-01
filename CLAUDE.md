@@ -11,7 +11,7 @@
 
 Cała aplikacja to `index.html` (CSS i JS w środku), bez builda i bez zależności.
 
-- Stan: obiekt `S` — `settings`, `debts`, `categories`, `items` (pozycje budżetu: `fix` / `var` / `res`), `expenses`, `months[RRRR-MM]` (`extras`, `fixed`, `paid`, `inc`), `debtEvents`, `goalEvents`, `reservePays`, `goals`, `card`, `cardPays`, `sync`, `rules`, `learn`, `dismissed`, `ledger`, `banks`, `plans`, `notes`, `checked`, `quarantine`.
+- Stan: obiekt `S` — `settings`, `debts`, `categories`, `items` (pozycje budżetu: `fix` / `var` / `res`), `expenses`, `months[RRRR-MM]` (`extras`, `fixed`, `paid`, `inc`), `debtEvents`, `goalEvents`, `reservePays`, `goals`, `card`, `cardPays`, `sync`, `rules`, `learn`, `dismissed`, `ledger`, `banks`, `plans`, `notes`, `checked`, `quarantine`, `accounts`, `incomeCats`, `needs`.
 - Widoki to funkcje zwracające HTML (`vStart`, `vBudzet`, …); akcje w `ACT` / `CHG` przez `data-act` / `data-change`; formularze przez `sheet()`.
 - Teksty po polsku, krótkie, w 2. osobie. Kwoty zawsze przez `zl()` / `fmt()`.
 
@@ -52,6 +52,16 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 - Wszystko, co niepewne, ma jedno oznaczenie „do weryfikacji” (bursztynowe): wiersz historii z `q:true`, dług/pozycja z `confirm`, wpisy w `S.quarantine`. Zbiera je `verifyCard()` na Starcie. Gdy wysyłasz paczką coś, czego nie jesteś pewna, ustaw `q:true` i napisz w `note`, co trzeba sprawdzić.
 - Pojedynczy wydatek o kwocie od `BIG` (20 000 zł) `migrate()` zdejmuje z budżetu do `S.quarantine` (wiersz historii dostaje `inB:false`, `q:true`); użytkowniczka przywraca go (`okBig`) albo usuwa. `migrate()` zamienia też kwoty tekstowe na liczby.
 - Rytm ustalony 1.12.2026: raz w miesiącu użytkowniczka wysyła wyciągi (Revolut jako plik, PKO i Millennium jako zrzuty) „do kontroli”. Uzgodnij je z historią: nowe operacje wyślij paczką jako wiersze `ledger`, przelewy między własnymi kontami sparuj, rozbieżności oznacz `q:true`. Wyciągi to jawne dane — nie trafiają do repozytorium.
+
+## Konta, opłaty stałe, ubezpieczenia, potrzeby
+
+- `S.accounts` (`id` = `a-` + `slug(nazwa)`, `name`, `kind`, `debt`, `rules[{id,name,value}]`): „Moje konta” w Ustawieniach. `ledger.bank` to nazwa konta. Przelew w `composer()` na konto z `debt` zapisuje spłatę (`ledSetDebt` → zdarzenie długu, `l.dev`), na konto `inwestycja` — oszczędności.
+- Opłata stała: wiersz historii z `fx` = id pozycji budżetu. `ledSyncAll()` sumuje takie wiersze w okresie i wpisuje do `months[okres].fixed` (klucze śledzi `fxAuto`); `fixStat()` daje średnią, `estimateNext()` i `periodFoot()` prognozę następnego okresu.
+- Odsetki karne: kategoria `karne`, wiersze na czerwono (`isPen`), suma pod kontem w `accStat()` — zapłacone z wyciągów i szacowane przy racie po terminie.
+- Ubezpieczenia: `l.ins={done,back}` — do rozliczenia wydatek jest zawieszony, potem liczy się kwota minus `back`. Widok: Transakcje → Ubezpieczenia.
+- Regularny wydatek: `l.rec={days}`; dochód ma `l.incCat` (lista `S.incomeCats`).
+- Potrzeby: `S.needs[{id,group,name,unit,lead,buys[{id,date,qty,price,end}]}]`, `needStat()`; podpowiedzi zbiera `notifs()` (widok „Powiadomienia” pod dzwonkiem).
+- Formularz operacji kończy się przyciskiem „Zweryfikowałam” (zdejmuje `q`, ustawia `ver`); usuwanie i szczegóły są w „Więcej ustawień” (`ledForm`).
 
 ## Karta kredytowa
 

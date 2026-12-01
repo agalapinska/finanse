@@ -27,12 +27,12 @@ ok(s.debts.length===1&&s.items.length===3&&s.expenses.length===1&&s.months['2026
 ok(s.updatedAt===OLD.updatedAt,'samo otwarcie nie zmienia znacznika danych');
 ok(s.card&&s.card.on===false&&Array.isArray(s.cardPays)&&s.sync&&s.sync.last==='','nowe pola dodane z wartościami domyślnymi');
 ok(Array.isArray(s.rules)&&s.rules.length>0&&s.learn&&s.dismissed&&s.settings.split.length===3&&s.categories.every(c=>c.b),'transakcje: reguły, koszyki i plan podziału dodane do starego zapisu');
-for(const t of['transakcje','historia','budzet','dlugi','cele','ustawienia','start']){await page.click(`#nav [data-tab=${t}],#hdr [data-tab=${t}]`);await page.waitForTimeout(60)}
+for(const t of['transakcje','historia','budzet','potrzeby','dlugi','cele','ustawienia','start']){await page.click(`#nav [data-tab=${t}],#hdr [data-tab=${t}]`);await page.waitForTimeout(60)}
 await page.click('#hdr [data-tab=ustawienia]');await page.click('[data-act=setCard]');await page.check('#f_on');await page.fill('#f_target','3000');await page.fill('#f_due','14');await page.click('#sheet button[type=submit]');
 await page.click('nav [data-tab=start]');await page.fill('#qAmt','20');await page.click('.chip[data-cat=zycie]');
 s=await S();ok(s.card.on&&s.expenses.length===2&&s.expenses[1].card===true,'tryb karty: wydatek oznaczony „kartą”');
 ok((await page.innerText('#view')).includes('Do odłożenia na spłatę'),'widget karty widoczny na Starcie');
-for(const t of['transakcje','historia','budzet','dlugi','cele','ustawienia','start']){await page.click(`#nav [data-tab=${t}],#hdr [data-tab=${t}]`);await page.waitForTimeout(60)}
+for(const t of['transakcje','historia','budzet','potrzeby','dlugi','cele','ustawienia','start']){await page.click(`#nav [data-tab=${t}],#hdr [data-tab=${t}]`);await page.waitForTimeout(60)}
 await page.click('nav [data-tab=budzet]');const [dl]=await Promise.all([page.waitForEvent('download'),page.click('[data-act=exportMonth]')]);
 const csv=await readFile(await dl.path(),'utf8');
 ok(csv.startsWith('\ufeffData;Typ;Kategoria;Opis;Kwota;')&&/;Zakup;Życie;;20;karta kredytowa;zapłacone;/.test(csv)&&/;Koszt stały;Dom;Czynsz;900;/.test(csv)&&/;Wpływ;Dochód stały;Pensja;5000;/.test(csv),'tabela miesiąca: zakupy, koszty stałe i wpływy w CSV');
@@ -82,6 +82,22 @@ await page.evaluate(()=>{S.expenses.push({id:'big1',ts:1,date:today(),amount:431
 s=await S();ok(!s.expenses.some(e=>e.id==='big1')&&s.quarantine.some(e=>e.id==='big1')&&s.expenses.find(e=>e.id==='str1').amount===12.5,'kwota-pomyłka odłożona na bok, kwota tekstowa zamieniona na liczbę');
 r=await page.evaluate(()=>{U.tab='start';render();const shown=!!document.querySelector('[data-act=quarDel]');ACT.quarDel({id:'big1'});return shown&&!S.quarantine.length&&insights().every(x=>!/431/.test(x.title))});
 ok(r,'odłożony wpis widać na Starcie i da się go usunąć');
+r=await page.evaluate(()=>{
+  const it=S.items.find(i=>i.type==='fix'),l=S.ledger.find(x=>x.amount<0&&x.type==='zakup');const res={};
+  l.fx=it.id;l.inB=true;if(!l.cat)l.cat=it.cat;ledSyncAll(S);res.fix=M(perOf(l.date)).fixed[it.id]===-l.amount&&fixStat(it.id).n===1&&!!S.expenses.find(e=>e.lid===l.id&&e.fx===it.id);
+  delete l.fx;ledSyncAll(S);res.unfix=M(perOf(l.date)).fixed[it.id]===undefined;
+  l.ins={done:false,back:0};ledSyncAll(S);res.pend=!S.expenses.some(e=>e.lid===l.id);
+  l.ins={done:true,back:10};ledSyncAll(S);res.done=S.expenses.find(e=>e.lid===l.id).amount===r2(-l.amount-10);delete l.ins;
+  const d=S.debts[0],b0=d.balance;S.accounts.push({id:'a-test',name:'Karta testowa',kind:'karta kredytowa',debt:d.id,rules:[{id:'r',name:'transakcje',value:3}]});
+  composer(null,{kind:'prz',amount:'50',bank:'Revolut',who:'Karta testowa',note:'spłata',cat:'',fx:'',plan:'',inc:'',date:today()});document.querySelector('#sheet form').requestSubmit();
+  res.debt=S.ledger.at(-1).type==='dlug'&&d.balance===r2(b0-50);
+  composer(null,{kind:'wpl',amount:'70',bank:'Revolut',who:'Ktoś',note:'',cat:'',fx:'',plan:'',inc:'',incNew:'Najem',date:today()});document.querySelector('#sheet form').requestSubmit();
+  res.inc=S.incomeCats.includes('Najem')&&S.ledger.at(-1).incCat==='Najem';
+  S.needs.push({id:'n1',group:'Chemia',name:'Płyn',unit:'ml',lead:5,buys:[{id:'b1',date:'2026-01-01',qty:1000,price:20,end:'2026-01-31'},{id:'b2',date:iso(new Date(Date.now()-28*864e5)),qty:1000,price:20,end:''}]});
+  const ns=needStat(S.needs[0]);res.need=Math.round(ns.costM)===20&&ns.left!=null&&ns.left<=5&&notifs().some(x=>/Płyn/.test(x.t));
+  for(const t of Object.keys(VIEWS)){U.tab=t;for(const sg of['sum','lista','wnioski','ubezp']){U.tx.seg=sg;render()}}
+  res.foot=estimateNext().total>0;return res});
+ok(Object.values(r).every(Boolean),'opłaty stałe, ubezpieczenia, spłata karty, rodzaje dochodu, potrzeby i powiadomienia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
 await page.evaluate(()=>{localStorage.clear();location.hash='start'});await page.reload();
 ok(/pierwsze kroki/i.test(await page.innerText('#view')),'pusta aplikacja startuje');
 ok(!errs.length,'konsola bez błędów'+(errs.length?': '+errs.join(' | '):''));
