@@ -695,6 +695,16 @@ dialog footer .primary{flex:1.5 1 0}
 .ins.read .ins-go{color:var(--muted)}
 .gauge .g-add{position:absolute;left:50%;bottom:2px;transform:translateX(-50%);min-height:38px;padding:0 16px 0 12px;gap:4px;font-size:14px}
 .gauge .g-add:active{transform:translateX(-50%) scale(.97)}
+/* każde okno wysuwa się od dołu z lekkim „pop”: szybki wjazd, minimalne przebicie i osiadanie; tło przyciemnia się płynnie */
+dialog[open]{animation:sheetUp .46s cubic-bezier(.2,.9,.25,1) both;will-change:transform}
+dialog[open]::backdrop{animation:backIn .32s ease both}
+@keyframes sheetUp{0%{transform:translateY(100%)}58%{transform:translateY(-7px)}80%{transform:translateY(2px)}100%{transform:translateY(0)}}
+@keyframes backIn{from{opacity:0}}
+@media (max-width:899.98px){dialog{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 8%,transparent),0 -20px 60px rgba(0,0,0,.5),0 28px 0 var(--surface)}}
+@media (min-width:900px){
+  dialog[open]{animation:sheetPop .4s cubic-bezier(.2,.9,.25,1) both}
+  @keyframes sheetPop{0%{transform:translateY(56px) scale(.96);opacity:0}60%{transform:translateY(-4px) scale(1.008);opacity:1}100%{transform:none}}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
