@@ -11,9 +11,21 @@
 
 Cała aplikacja to `index.html` (CSS i JS w środku), bez builda i bez zależności.
 
-- Stan: obiekt `S` — `settings`, `debts`, `categories`, `items` (pozycje budżetu: `fix` / `var` / `res`), `expenses`, `months[RRRR-MM]` (`extras`, `fixed`, `paid`, `inc`), `debtEvents`, `goalEvents`, `reservePays`, `goals`, `card`, `cardPays`, `sync`.
+- Stan: obiekt `S` — `settings`, `debts`, `categories`, `items` (pozycje budżetu: `fix` / `var` / `res`), `expenses`, `months[RRRR-MM]` (`extras`, `fixed`, `paid`, `inc`), `debtEvents`, `goalEvents`, `reservePays`, `goals`, `card`, `cardPays`, `sync`, `rules`, `learn`, `dismissed`.
 - Widoki to funkcje zwracające HTML (`vStart`, `vBudzet`, …); akcje w `ACT` / `CHG` przez `data-act` / `data-change`; formularze przez `sheet()`.
 - Teksty po polsku, krótkie, w 2. osobie. Kwoty zawsze przez `zl()` / `fmt()`.
+
+## Transakcje, import i wnioski
+
+Zakładka „Transakcje” (`vTransakcje`: Podsumowanie / Lista / Wnioski); Ustawienia są pod ikoną w nagłówku, nie w dolnej nawigacji.
+
+- Wydatek ma dodatkowo: `b` — koszyk (`n` potrzeby, `w` zachcianki, `s` oszczędności), `src:'rev'` i `k` (klucz duplikatu) dla importu, `rev` (czy przejrzany), `mood`, `fx` (id stałej pozycji budżetu, którą opłaca). Wpis z `cat:''` to oszczędności/inwestycja — poza budżetem. Wpis z `fx` nie liczy się do wydatków zmiennych: import wpisuje sumę do `months[RRRR-MM].fixed`.
+- Import (`importRevolut`): CSV z Revoluta wgrywany tym samym przyciskiem co plik danych. Kolejność klasyfikacji (`classify`): `S.learn` (wyuczone z przeglądu, klucz `mkey(opis)`) → `S.rules` (pierwsza pasująca; `skip` przelew własny, `sav` oszczędności, `debt` rata, `cat`+`b`+`fx`) → kategoria domyślna. Duplikaty: `txKey` = kwota + saldo po operacji + początek opisu.
+- Przegląd tygodnia (`RV`, `renderRev`, `revAssign`): kolejka to wpisy z `src` bez `rev`; każdy wybór zapisuje się do `S.learn`.
+- Wnioski (`insights()`): wyłącznie jawne reguły progowe, każda z opisem w polu `rule`. Ukryte id trafiają do `S.dismissed`.
+- Plan podziału: `settings.split` (procenty n/w/s), liczony od faktycznego dochodu miesiąca w `monthStats()`.
+- Dług z `auto:true` i dniem płatności odhacza ratę sam po terminie (`autoPay()`, po pierwszej synchronizacji; id `auto-<dług>-<RRRR-MM>`).
+- Reguły z nazwiskami i nazwami kont użytkowniczki to dane prywatne: wysyłaj je paczką (`set` na `rules`), nigdy w `defaults()`.
 
 ## Karta kredytowa
 

@@ -26,15 +26,34 @@ let s=await S();
 ok(s.debts.length===1&&s.items.length===3&&s.expenses.length===1&&s.months['2026-01'].extras.length===1&&s.goals.assets.length===1,'stary zapis wczytany bez strat');
 ok(s.updatedAt===OLD.updatedAt,'samo otwarcie nie zmienia znacznika danych');
 ok(s.card&&s.card.on===false&&Array.isArray(s.cardPays)&&s.sync&&s.sync.last==='','nowe pola dodane z wartościami domyślnymi');
-for(const t of['budzet','dlugi','cele','ustawienia','start']){await page.click(`nav [data-tab=${t}]`);await page.waitForTimeout(60)}
-await page.click('nav [data-tab=ustawienia]');await page.click('[data-act=setCard]');await page.check('#f_on');await page.fill('#f_target','3000');await page.fill('#f_due','14');await page.click('#sheet button[type=submit]');
+ok(Array.isArray(s.rules)&&s.rules.length>0&&s.learn&&s.dismissed&&s.settings.split.length===3&&s.categories.every(c=>c.b),'transakcje: reguły, koszyki i plan podziału dodane do starego zapisu');
+for(const t of['transakcje','budzet','dlugi','cele','ustawienia','start']){await page.click(`#nav [data-tab=${t}],#hdr [data-tab=${t}]`);await page.waitForTimeout(60)}
+await page.click('#hdr [data-tab=ustawienia]');await page.click('[data-act=setCard]');await page.check('#f_on');await page.fill('#f_target','3000');await page.fill('#f_due','14');await page.click('#sheet button[type=submit]');
 await page.click('nav [data-tab=start]');await page.fill('#qAmt','20');await page.click('.chip[data-cat=zycie]');
 s=await S();ok(s.card.on&&s.expenses.length===2&&s.expenses[1].card===true,'tryb karty: wydatek oznaczony „kartą”');
 ok((await page.innerText('#view')).includes('Do odłożenia na spłatę'),'widget karty widoczny na Starcie');
-for(const t of['budzet','dlugi','cele','ustawienia','start']){await page.click(`nav [data-tab=${t}]`);await page.waitForTimeout(60)}
+for(const t of['transakcje','budzet','dlugi','cele','ustawienia','start']){await page.click(`#nav [data-tab=${t}],#hdr [data-tab=${t}]`);await page.waitForTimeout(60)}
 await page.click('nav [data-tab=budzet]');const [dl]=await Promise.all([page.waitForEvent('download'),page.click('[data-act=exportMonth]')]);
 const csv=await readFile(await dl.path(),'utf8');
 ok(csv.startsWith('\ufeffData;Typ;Kategoria;Opis;Kwota;')&&/;Zakup;Życie;;20;karta kredytowa;zapłacone;/.test(csv)&&/;Koszt stały;Dom;Czynsz;900;/.test(csv)&&/;Wpływ;Dochód stały;Pensja;5000;/.test(csv),'tabela miesiąca: zakupy, koszty stałe i wpływy w CSV');
+/* import wyciągu CSV (dane zmyślone): nowe transakcje, duplikaty, przelew własny, inna waluta, potem przegląd */
+const CSV='Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\n'+
+  'CARD_PAYMENT,Current,2026-01-07 10:00:00,2026-01-08 10:00:00,Lidl,-50.25,0.00,PLN,COMPLETED,949.75\n'+
+  'CARD_PAYMENT,Current,2026-01-08 10:00:00,2026-01-09 10:00:00,"Sklep, Testowy",-20.00,0.00,PLN,COMPLETED,929.75\n'+
+  'TRANSFER,Current,2026-01-09 10:00:00,2026-01-09 10:00:01,To PLN Oszczędności,-100.00,0.00,PLN,COMPLETED,829.75\n'+
+  'TOPUP,Current,2026-01-09 11:00:00,2026-01-09 11:00:01,Wpłata od kogoś,300.00,0.00,PLN,COMPLETED,1129.75\n'+
+  'CARD_PAYMENT,Current,2026-01-10 10:00:00,2026-01-10 10:00:01,Hotel,-80.00,0.00,EUR,COMPLETED,10.00\n'+
+  'CARD_PAYMENT,Current,2026-01-10 10:00:00,,Allegro,-30.00,0.00,PLN,PENDING,\n';
+const before=(await S()).expenses.length;
+let r=await page.evaluate(c=>{const r=importRevolut(c);save();render();return{added:r.added,dup:r.dup,internal:r.internal,income:r.income,other:r.other}},CSV);
+ok(r.added===2&&r.internal===1&&r.income===1&&r.other===1,'import CSV: 2 nowe, przelew własny, wpływ i obca waluta pominięte');
+r=await page.evaluate(c=>{const r=importRevolut(c);return{added:r.added,dup:r.dup}},CSV);
+ok(r.added===0&&r.dup===2,'import CSV: ponowny import niczego nie dubluje');
+await page.click('#nav [data-tab=transakcje]');await page.click('[data-act=txSeg][data-s=lista]');await page.click('.txbar [data-act=review]');
+await page.keyboard.press('ArrowRight');await page.waitForTimeout(350);await page.keyboard.press('ArrowLeft');await page.waitForTimeout(350);await page.click('[data-act=revClose]');
+s=await S();const imp=s.expenses.slice(before);
+ok(imp.length===2&&imp.every(e=>e.rev&&e.src==='rev')&&imp.filter(e=>e.b==='n').length===1&&imp.filter(e=>e.b==='w').length===1&&Object.keys(s.learn).length===2,'przegląd: koszyki przypisane i zapamiętane');
+await page.click('[data-act=txSeg][data-s=wnioski]');await page.click('[data-act=txSeg][data-s=sum]');
 await page.evaluate(()=>{localStorage.clear();location.hash='start'});await page.reload();
 ok(/pierwsze kroki/i.test(await page.innerText('#view')),'pusta aplikacja startuje');
 ok(!errs.length,'konsola bez błędów'+(errs.length?': '+errs.join(' | '):''));
