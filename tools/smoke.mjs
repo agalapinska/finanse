@@ -98,6 +98,17 @@ r=await page.evaluate(()=>{
   for(const t of Object.keys(VIEWS)){U.tab=t;for(const sg of['sum','lista','wnioski','ubezp']){U.tx.seg=sg;render()}}
   res.foot=estimateNext().total>0;return res});
 ok(Object.values(r).every(Boolean),'opłaty stałe, ubezpieczenia, spłata karty, rodzaje dochodu, potrzeby i powiadomienia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
+r=await page.evaluate(()=>{
+  const res={},ym=ymNow(),it=S.items.find(i=>i.type==='fix'),c0=budget(ym).cats.find(c=>c.id===it.cat),d0=c0.done;
+  M(ym).paid[it.id]=true;const c1=budget(ym).cats.find(c=>c.id===it.cat);res.paid=r2(c1.done-d0)===itemAmt(it,ym)&&c1.est>=c1.done;M(ym).paid[it.id]=false;
+  ACT.fixInfo({id:it.id});let f=document.querySelector('#sheet form');f.newAmt.value=String(Math.round(it.amount*1.1));f.from.value=perStart(ymAdd(ym,2));f.dispatchEvent(new Event('input',{bubbles:true}));
+  res.pct=/10,0% więcej/.test(document.querySelector('#fxPct').textContent);f.requestSubmit();res.next=it.nextFrom===ymAdd(ym,2)&&it.nextAmount===Math.round(it.amount*1.1);
+  const n=S.expenses.length;ACT.offEdit({kind:'out'});f=document.querySelector('#sheet form');f.amount.value='40';f.cat.value=S.categories[0].id;f.note.value='targ';f.requestSubmit();
+  res.off=S.off.length===1&&S.expenses.length===n+1&&S.expenses.some(e=>e.off&&e.amount===40);
+  ACT.offEdit({kind:'in'});f=document.querySelector('#sheet form');f.amount.value='10000';f.note.value='projekt';f.requestSubmit();res.offIn=S.off.length===2&&S.expenses.length===n+1;
+  for(const t of['budzet','start','transakcje']){U.tab=t;U.tx.seg='wnioski';render()}res.tip=document.querySelector('#view').innerHTML.includes('Tip na następny miesiąc');U.tab='historia';render();
+  U.tab='budzet';render();res.card=document.querySelector('#view').innerHTML.includes('Poza obiegiem');return res});
+ok(Object.values(r).every(Boolean),'budżet: założone/wydano/szacowane, zmiana ceny opłaty stałej, poza obiegiem'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
 await page.evaluate(()=>{localStorage.clear();location.hash='start'});await page.reload();
 ok(/pierwsze kroki/i.test(await page.innerText('#view')),'pusta aplikacja startuje');
 ok(!errs.length,'konsola bez błędów'+(errs.length?': '+errs.join(' | '):''));

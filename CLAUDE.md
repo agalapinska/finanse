@@ -63,6 +63,13 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 - Potrzeby: `S.needs[{id,group,name,unit,lead,buys[{id,date,qty,price,end}]}]`, `needStat()`; podpowiedzi zbiera `notifs()` (widok „Powiadomienia” pod dzwonkiem).
 - Formularz operacji kończy się przyciskiem „Zweryfikowałam” (zdejmuje `q`, ustawia `ver`); usuwanie i szczegóły są w „Więcej ustawień” (`ledForm`).
 
+## Budżet: założone / wydano / szacowane, poza obiegiem
+
+- `budget(ym)` liczy dla kategorii i całości trzy liczby: `limit` (założone), `done` (wydano — tylko to, co faktycznie oznaczone: wydatki z kategorią + opłaty stałe podpięte w Historii przez `fx` albo odhaczone w Płatnościach) i `est` (szacunek na koniec okresu: `done` + niezapłacone opłaty stałe wg średniej z `fixStat` + rezerwy + tempo wydatków zmiennych). Widoki („Budżet”, rozbicie w „Jak to policzone”, Wnioski) pokazują `done` i `(est)`. Pola `spent`/`fixed`/`manual` zostają dla licznika na Starcie i trendu — nie usuwaj ich.
+- Cena opłaty stałej: `ACT.fixInfo` (stuknięcie pozycji w Budżecie lub „cena i historia” w formularzu operacji) ustawia „od dnia X kosztuje Y” → `items[].nextAmount` + `nextFrom` (okres, w którym wypada dzień). `itemAmt(it,ym)` zwraca właściwą kwotę dla okresu.
+- „Poza obiegiem”: `S.off` (`{id,kind:'in'|'out',amount,date,form,note,cat}`) i `S.offForms` (gotówka, voucher + własne). Wydatek z kategorią dostaje powiązany wpis w `S.expenses` (`id='o'+id`, `off:true`) przez `offSyncAll(s)` — nie edytuj tych wpisów ręcznie. Dochód poza obiegiem nie wchodzi do wpływów ani budżetu. Operacja w Historii z `paid` („Zapłacono z”: gotówka/voucher) pomniejsza saldo tej formy w widgecie.
+- „Tip na następny miesiąc” (`tipCard`, góra Wniosków) to reguły na liczbach użytkownika, bez tekstów na sztywno.
+
 ## Karta kredytowa
 
 Tryb „płacę kartą i co miesiąc spłacam cały wyciąg” (`S.card`, `S.cardPays`).
