@@ -1332,6 +1332,16 @@ function phaseBanner(){
 }
 
 /* ---------- widok: Start ---------- */
+/* Skąd przekroczenie: kategorie ponad założenie, zapas w pozostałych i źródło wpisów (wyciąg / ręcznie / poza obiegiem). */
+function overWhy(b,ym){
+  const over=b.cats.map(c=>({c,d:r2(c.spent-c.limit)})).filter(x=>x.d>0.5).sort((a,z)=>z.d-a.d),under=r2(sum(b.cats.filter(c=>c.limit-c.spent>0.5),c=>c.limit-c.spent));
+  const ex=S.expenses.filter(e=>perOf(e.date)===ym&&cat(e.cat)&&!e.fx),led=sum(ex.filter(e=>e.lid),e=>e.amount),off=sum(ex.filter(e=>e.off),e=>e.amount),man=sum(ex.filter(e=>!e.lid&&!e.off),e=>e.amount);
+  return`<details class="hist" data-open="why" ${U.open.has('why')?'open':''}><summary>Skąd to przekroczenie</summary>
+    ${over.map(({c,d})=>`<div class="kv"><span>${esc(c.name)}<small style="display:block">wydano ${zl(c.spent,0)} · założone ${zl(c.limit,0)}${c.limit<=0?' — brak limitu':''}</small></span><span class="am num" style="color:var(--danger)">+${zl(d,0)}</span></div>`).join('')}
+    ${under>0?`<div class="kv"><span>Zapas w pozostałych kategoriach</span><span class="am num">−${zl(under,0)}</span></div>`:''}
+    <div class="kv total"><span>Razem ponad limity</span><span class="am num">${zl(-b.left,0)}</span></div>
+    <div class="note">Wydatki zmienne w tym okresie: z wyciągów (Historia) <strong>${zl(led,0)}</strong> · wpisane ręcznie <strong>${zl(man,0)}</strong>${off>0?` · poza obiegiem <strong>${zl(off,0)}</strong>`:''}. Liczę tylko to, co jest w Historii z kategorią, i to, co wpisałaś sama. <button class="link" data-act="verGo" data-f="exp">Pokaż wydatki</button></div></details>`;
+}
 /* Łuk z pięciu segmentów: p = wypełnienie 0..1, mark = znacznik (np. dzisiejszy dzień okresu), tone = '', 'warn' albo 'bad'. */
 function gauge(p,mark,tone,center){
   const R=92,cx=110,cy=104,a0=150,span=240,N=5,gap=14,seg=(span-gap*(N-1))/N,pt=a=>{const r=a*Math.PI/180;return[(cx+R*Math.cos(r)).toFixed(1),(cy+R*Math.sin(r)).toFixed(1)]};
@@ -1359,6 +1369,7 @@ function heroCard(b,ym){
     ${gauge(pct,pace,st,`<div class="big">${fmt(Math.abs(free),0)}<small> zł</small></div><small>${fmt(pct*100,0)}% limitów wydane</small>`)}
     <div class="sub" style="text-align:center">${free<0?'Tyle zabraknie, jeśli wydasz cały zaplanowany budżet.':'Tyle możesz odłożyć: po ratach, kosztach stałych i całym zaplanowanym budżecie.'}</div>
     <div class="meta">${b.left<0?`<span style="color:var(--danger);font-weight:600">Limity przekroczone o ${zl(-b.left)}</span>`:`W limitach do wydania: <strong>${zl(b.left)}</strong> z ${zl(b.varLimit)}${cur&&b.left>0?` · ${zl(b.left/dl,0)} dziennie przez ${dl} ${plural(dl,'dzień','dni','dni')}`:''}`}</div>
+    ${b.left<0?overWhy(b,ym):''}
     <details class="hist" data-open="hero" ${U.open.has('hero')?'open':''}><summary>Jak to policzone</summary>
       ${row('Wpływy','+'+zl(inc.total),inc.extra>0?`stałe ${zl(inc.base,0)} + nadwyżki ${zl(inc.extra,0)}`:'')}
       ${row('Raty','−'+zl(bl.raty))}
