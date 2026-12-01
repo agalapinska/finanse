@@ -150,6 +150,8 @@ r=await page.evaluate(()=>{
   {const c2=S.categories[1].id,ym=ymNow(),b0=budget(ym),m0=k=>b0.cats.find(x=>x.id===k).manual;S.ledger.push({id:'spL',date:today(),bank:'Revolut',amount:-100,title:'Koszyk',note:'',type:'zakup',cat:c,other:'',inB:true,split:[{cat:c,amount:60,note:'jedzenie'},{cat:c2,amount:40,note:'chemia'}]});ledSyncAll(S);
     const b1=budget(ym),m1=k=>b1.cats.find(x=>x.id===k).manual,pe=S.expenses.filter(e=>e.lid==='spL');res.split=pe.length===2&&r2(m1(c)-m0(c))===60&&r2(m1(c2)-m0(c2))===40&&pe.every(e=>e.part!=null);
     ACT.splitClear({id:'spL'});const b2=budget(ym);res.splitOff=S.expenses.filter(e=>e.lid==='spL').length===1&&r2(b2.cats.find(x=>x.id===c).manual-m0(c))===100}
+  {const ym=ymNow(),ac={id:'a-bal',name:'Konto testowe',kind:'konto',rules:[]};S.accounts.push(ac);ac.bal={date:addDays(today(),-1),amount:500};S.settings.mainAcc=ac.name;S.ledger.push({id:'balL',date:today(),bank:ac.name,amount:-20,title:'Po kotwicy',note:'',type:'zakup',cat:c,other:'',inB:true});ledSyncAll(S);
+    const hb=budget(ym),hh=heroCard(hb,ym),pcc=periodCalc(hb,ym),rem=r2(sum(hb.cats,k=>Math.max(0,k.varLimit-k.manual)));res.bal=accBal(ac)===480&&/Zostało|Brakuje/.test(hh)&&hh.includes('480')&&/Gdybyś wykorzystała wszystko/.test(hh)&&hh.includes('class="gauge cats"')&&(rem<=0.5||/zostało <b>/.test(hh))&&catAvg(c)===null}
   U.tab='transakcje';U.tx.seg='wnioski';render();res.impCard=document.querySelector('#view').innerHTML.includes('data-chart="imp"');
   U.tab='start';render();return res});
 ok(Object.values(r).every(Boolean),'inwestycje (pozycja, pula, rozdzielenie, wycena, widget w Celach), duplikaty, rata z Historii zamiast odhaczenia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));

@@ -94,9 +94,13 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 - `sheet()`: stopka to „Wróć” (`onBack`, tekst) · „Anuluj” (obrys) · główna akcja; usuwanie jest osobnym przyciskiem pod stopką.
 - Pasek na telefonie: 5 zakładek naraz (20% szerokości), reszta po przesunięciu; `navEdges()` dodaje cień po stronie, gdzie jest ciąg dalszy.
 
+## Licznik na Starcie
+
+`heroCard` pokazuje **realny stan konta do wydatków**: `accBal(mainAcc())` = kotwica `accounts[].bal={date,amount}` (podaje ją użytkowniczka przez „zmień stan konta”, `ACT.balEdit`) plus operacje z Historii po tej dacie; konto wskazuje `settings.mainAcc`. Pod spodem „Gdybyś wykorzystała wszystko” = stan konta + wpływy planowane do końca okresu − niewykorzystane limity − `periodCalc().pending`. Bez kotwicy licznik wraca do `periodCalc().free`. Łuk (`gaugeCats`) dzieli wydatki zmienne na kategorie w kolorach `CC(i)` (20 kolorów + szary), a lista pod nim wyróżnia kategorie z niewykorzystanym limitem i podaje dokładną kwotę. `catAvg(id)` (średnia z 3 pełnych okresów od `settings.estFrom`) włącza się sama, gdy są 3 pełne okresy rzetelnych danych — wtedy lista pokazuje „zwykle X”.
+
 ## Wyliczenie okresu (Start)
 
-**Zasada użytkowniczki (2026-12-01): do rachunku wchodzi tylko to, co oznaczone jako zapłacone.** `periodCalc(b,ym)` liczy wynik okresu z zapłaconych rat (`payments().paid`), zapłaconych kosztów stałych (`fixPaid`: podpięte w Historii, odhaczone w Płatnościach albo z kwotą wpisaną w oknie pozycji), wpłaconego słoika, rezerw, całego budżetu zmiennego i jednorazowych. Niezapłacone pozycje planu są w `pending` i pokazują się osobno („po ich zapłaceniu zostanie…”) — nie odejmuj ich od głównej liczby. Licznik w `heroCard` i `calcCard` biorą liczby wyłącznie z `periodCalc`.
+**Zasada użytkowniczki (2026-12-01): do rachunku wchodzi tylko to, co oznaczone jako zapłacone.** `periodCalc(b,ym)` liczy wynik okresu z zapłaconych rat (`payments().paid`), zapłaconych kosztów stałych (`fixPaid`: podpięte w Historii, odhaczone w Płatnościach albo z kwotą wpisaną w oknie pozycji), wpłaconego słoika, rezerw, całego budżetu zmiennego i jednorazowych. Niezapłacone pozycje planu są w `pending` i pokazują się osobno („po ich zapłaceniu zostanie…”) — nie odejmuj ich od głównej liczby. `calcCard` bierze liczby wyłącznie z `periodCalc`; licznik na górze — patrz „Licznik na Starcie”.
 
 `calcCard(b,ym)` to zawsze rozwinięta, pełna lista dla okresu z nagłówka: każdy wpływ, każda rata, każda kategoria i każda pozycja budżetu (także zerowa), słoik, wynik oraz to, co odłożone poza rachunkiem (nadpłaty, poduszka, inwestycje). Liczby muszą zgadzać się z licznikiem w `heroCard` (ten sam wzór na `free`). Nowy rodzaj pozycji w modelu = nowy wiersz tutaj; nie chowaj tej listy w `<details>` — użytkowniczka chce ją widzieć w całości co miesiąc.
 

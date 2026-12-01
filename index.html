@@ -308,8 +308,8 @@ dialog footer .primary{flex:1}
 .toast button{color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:32px;padding:0 4px;white-space:nowrap}
 
 /* transakcje, przegląd, wnioski */
-:root{--c1:#2a78d6;--c2:#eb6834;--c3:#1baf7a;--c4:#eda100;--c5:#e87ba4;--c6:#008300;--c7:#6250d6;--c8:#e34948;--c9:#9a958a;--bn:var(--c1);--bw:var(--c4);--bs:var(--c3)}
-[data-theme=dark]{--c1:#3987e5;--c2:#d95926;--c3:#199e70;--c4:#c98500;--c5:#d55181;--c6:#008300;--c7:#9085e9;--c8:#e66767;--c9:#6f6b62}
+:root{--c1:#2a78d6;--c2:#eb6834;--c3:#1baf7a;--c4:#eda100;--c5:#e87ba4;--c6:#008300;--c7:#6250d6;--c8:#e34948;--c9:#0e93a8;--c10:#6f8f00;--c11:#9a45d6;--c12:#c9622b;--c13:#12956e;--c14:#b98400;--c15:#4c62d9;--c16:#c93d7e;--c17:#2f9e44;--c18:#b5179e;--c19:#0b7285;--c20:#a0522d;--c21:#9a958a;--bn:var(--c1);--bw:var(--c4);--bs:var(--c3)}
+[data-theme=dark]{--c1:#3987e5;--c2:#d95926;--c3:#199e70;--c4:#c98500;--c5:#d55181;--c6:#008300;--c7:#9085e9;--c8:#e66767;--c9:#4fc3d9;--c10:#b7d94a;--c11:#c77dff;--c12:#ff9f6b;--c13:#5bd3a0;--c14:#f2c14e;--c15:#8fa3ff;--c16:#ff7fb6;--c17:#8ce99a;--c18:#f783ac;--c19:#66d9e8;--c20:#e0a37a;--c21:#6f6b62}
 .seg.wide{display:grid;margin-bottom:12px}
 .txbar{display:flex;gap:8px;margin-bottom:10px}
 .search{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:46px;padding:0 12px;border-radius:14px;background:var(--surface);border:1px solid var(--line);color:var(--muted)}
@@ -665,6 +665,23 @@ dialog footer .primary{flex:1.5 1 0}
 .calc .cl.bad .v{color:var(--danger)}
 .calc .d{display:block;font-size:11.5px;font-weight:600}
 .steps{margin:10px 0 0;padding-left:20px;display:grid;gap:6px;font-size:14px;color:var(--text-2)}
+.gauge.cats path{stroke-linecap:butt;stroke-width:17}
+.gauge.cats .g-f{filter:none}
+.gauge.cats::before{--gc:var(--accent)}
+.hero .h .link{margin-left:auto}
+.hero-after{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:10px;padding:12px 14px;border-radius:var(--r-s);background:color-mix(in srgb,var(--accent) 12%,transparent);font-weight:600}
+.hero-after b{font-size:20px;font-weight:700;color:var(--accent)}
+.hero-after.neg{background:color-mix(in srgb,var(--danger-fill) 14%,transparent)}.hero-after.neg b{color:var(--danger)}
+.lg{display:grid;gap:4px;margin-top:12px}
+.lgr{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:12px;text-align:left;font-size:13.5px}
+.lgr>i{flex:none;width:10px;height:10px;border-radius:3px}
+.lgr .rt{flex:1;min-width:0;display:grid}.lgr .rt b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lgr .rt small{font-size:11.5px}
+.lgr .lv{flex:none;text-align:right;color:var(--muted);font-size:12.5px}
+.lgr.has{background:color-mix(in srgb,var(--accent) 11%,transparent);box-shadow:inset 3px 0 0 var(--accent)}
+.lgr.has .lv{color:var(--text-2)}.lgr.has .lv b{display:block;font-size:15px;color:var(--accent)}
+.lgr.over .lv{color:var(--danger);font-weight:600}
+.calc .cl.has{background:color-mix(in srgb,var(--accent) 9%,transparent);border-left-color:var(--accent);border-radius:0 8px 8px 0}
+.calc .d.left{font-size:13px;font-weight:700;color:var(--accent)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -1387,6 +1404,22 @@ function phaseBanner(){
 /* Rachunek okresu wg zasady użytkowniczki: liczy się tylko to, co oznaczone jako zapłacone (raty, koszty stałe, słoik).
    Zaplanowane, ale niezapłacone pozycje trafiają do `pending` — nie zmniejszają wyniku, pokazujemy je osobno jako „po zapłaceniu zostanie”.
    Budżet zmienny wchodzi w całości (limit albo faktyczne wydatki, jeśli wyższe), rezerwy jako odkładane co okres. */
+/* Stan konta: a.bal={date,amount} podany przez użytkowniczkę + operacje z Historii po tej dacie. */
+function accBal(a){return a&&a.bal?r2((+a.bal.amount||0)+sum(S.ledger.filter(l=>l.bank===a.name&&l.date>a.bal.date),l=>l.amount)):null}
+const mainAcc=()=>S.accounts.find(a=>a.name===S.settings.mainAcc&&a.bal)||S.accounts.find(a=>a.bal)||null;
+/* Średnie wydatki zmienne kategorii z 3 ostatnich pełnych okresów — liczone dopiero, gdy są 3 okresy od startu rzetelnych danych (settings.estFrom). */
+function catAvg(id){
+  const from=S.settings.estFrom||'2026-11',now=ymNow(),ps=[1,2,3].map(i=>ymAdd(now,-i)).filter(k=>k>=from);if(ps.length<3)return null;
+  return r2(sum(ps,k=>sum(S.expenses.filter(e=>perOf(e.date)===k&&e.cat===id&&!e.fx&&!e.once),e=>e.amount))/3);
+}
+/* Łuk podzielony na kategorie: szerokość segmentu = limit (albo wydatki, jeśli wyższe), wypełnienie = wydane, kolor = kolor kategorii. */
+function gaugeCats(parts,mark,center){
+  const R=92,cx=110,cy=104,a0=150,span=240,gap=parts.length>1?2.5:0,tot=sum(parts,x=>x.w)||1,free=span-gap*(parts.length-1),pt=a=>{const r=a*Math.PI/180;return[(cx+R*Math.cos(r)).toFixed(1),(cy+R*Math.sin(r)).toFixed(1)]};
+  const arc=(s,e)=>{const[x1,y1]=pt(s),[x2,y2]=pt(e);return`M${x1} ${y1}A${R} ${R} 0 ${e-s>180?1:0} 1 ${x2} ${y2}`};let o='',a=a0;
+  for(const x of parts){const ang=free*x.w/tot,f=clamp(x.spent/x.w,0,1);o+=`<path class="g-t" d="${arc(a,a+ang)}"/>`;if(f>0.01)o+=`<path class="g-f" style="stroke:${x.color}" d="${arc(a,a+ang*f)}"><title>${esc(x.name)}: ${zl(x.spent,0)} z ${zl(x.limit,0)}</title></path>`;a+=ang+gap}
+  if(mark!=null){const[x,y]=pt(a0+clamp(mark,0,1)*span);o+=`<circle class="g-m" cx="${x}" cy="${y}" r="5"><title>Dzisiejszy dzień okresu</title></circle>`}
+  return`<div class="gauge cats"><svg viewBox="0 0 220 164" role="img" aria-label="Wydatki zmienne w podziale na kategorie">${o}</svg><div class="g-c">${center}</div></div>`;
+}
 function periodCalc(b,ym){
   const inc=income(ym),inYM=e=>perOf(e.date)===ym,ps=payments(ym).filter(p=>p.key.startsWith('d:'));
   const ratyPaid=r2(sum(ps.filter(p=>p.paid),p=>p.amount)),ratyDue=r2(sum(ps.filter(p=>!p.paid),p=>p.amount));
@@ -1418,7 +1451,7 @@ function calcCard(b,ym){
       ${c.rows.map(({it,plan,act,paid})=>it.type==='fix'?R(esc(it.name),`koszt stały · ${paid?'zapłacono':'nie zapłacono — nie liczę'}${it.day?` · ${it.day}. dnia`:''}`,zl(paid?act:plan)+(paid?diff(act-plan,'do planu'):''),paid?'':'mute',`data-act="fixInfo" data-id="${it.id}"`)
         :it.type==='res'?R(esc(it.name),'rezerwa · odkładane co okres',zl(plan),'',`data-act="itemEdit" data-id="${it.id}"`)
         :R(esc(it.name),'limit zmienny',zl(plan),'mute',`data-act="itemEdit" data-id="${it.id}"`)).join('')}
-      ${R('Wydatki zmienne',`${n} ${plural(n,'transakcja','transakcje','transakcji')}${hasVar?` · limit ${zl(c.varLimit,0)}`:' · bez limitu'}`,zl(c.manual)+diff(c.manual-c.varLimit,hasVar?'do limitu':'bez limitu'),c.manual>c.varLimit+0.5?'bad':n?'':'mute',n?`data-act="insTx" data-id="${c.id}"`:'')}`}).join('')}
+      ${R('Wydatki zmienne',`${n} ${plural(n,'transakcja','transakcje','transakcji')}${hasVar?` · limit ${zl(c.varLimit,0)}`:' · bez limitu'}`,zl(c.manual)+(hasVar&&c.varLimit-c.manual>0.5?`<span class="d left">zostało ${zl(c.varLimit-c.manual)}</span>`:diff(c.manual-c.varLimit,hasVar?'ponad limit':'bez limitu')),c.manual>c.varLimit+0.5?'bad':hasVar&&c.varLimit-c.manual>0.5?'has':n?'':'mute',n?`data-act="insTx" data-id="${c.id}"`:'')}`}).join('')}
     ${H('Słoik',neg(pc.jarPaid))}
     ${R(esc(j.target>0?j.name:'Cel dodatkowy'),j.target>0?(pc.jarPaid>0?`wpłacono ${zl(pc.jarPaid)}`:j.monthly>0?`nie wpłacono — nie liczę (plan ${zl(j.monthly,0)})`:'bez stałej wpłaty'):'nieustawiony',neg(pc.jarPaid),pc.jarPaid>0?'':'mute','data-act="tab" data-tab="cele"')}
     ${H('Jednorazowe',neg(b.once),'poza limitami kategorii')}
@@ -1446,14 +1479,19 @@ function heroCard(b,ym){
   const bl=bilans(ym);
   if(b.limit<=0)return`<section class="card hero"><div class="h">Wydane ${cur?'w tym miesiącu':'— '+ymLabel(ym)}</div><div class="big">${fmt(b.manual,0)}<small> zł</small></div>
     <div class="sub">Ustaw limity kategorii, a zobaczysz tutaj, ile zostało do końca miesiąca.</div><div class="btns"><button class="btn sm primary" data-act="tab" data-tab="budzet">Ustaw budżet</button></div></section>`;
-  /* Główna liczba = periodCalc().free: wpływy minus to, co ZAPŁACONE (raty, koszty stałe, słoik), rezerwy, cały budżet zmienny i jednorazowe.
-     Niezapłacone pozycje planu nie wchodzą do liczby — są w zdaniu pod spodem. Poduszka i nadpłaty też poza rachunkiem. */
-  const pc=periodCalc(b,ym),free=pc.free;
-  return`<section class="card hero ${free<0?'neg':''}">
-    <div class="h"><span>${free<0?'Brakuje':'Zostaje'} ${cur?'w tym miesiącu':'— '+ymLabel(ym)}</span>${st==='warn'?'<span class="badge warn">szybsze tempo</span>':''}</div>
-    ${gauge(pct,pace,st,`<div class="big">${fmt(Math.abs(free),0)}<small> zł</small></div><small>${fmt(pct*100,0)}% limitów wydane</small>`)}
-    <div class="sub" style="text-align:center">${free<0?'Tyle brakuje po tym, co zapłacone, i całym budżecie zmiennym.':'Po tym, co zapłacone, i całym budżecie zmiennym.'}${pc.pending>0.5?` Zaplanowane, jeszcze niezapłacone: <strong>${zl(pc.pending,0)}</strong> — po nich ${pc.after<0?'zabraknie':'zostanie'} <strong>${zl(Math.abs(pc.after),0)}</strong>.`:''}</div>
-    <div class="meta">${b.left<0?`<span style="color:var(--danger);font-weight:600">Limity przekroczone o ${zl(-b.left)}</span>`:`W limitach do wydania: <strong>${zl(b.left)}</strong> z ${zl(b.varLimit)}${cur&&b.left>0?` · ${zl(b.left/dl,0)} dziennie przez ${dl} ${plural(dl,'dzień','dni','dni')}`:''}`}</div>
+  /* Główna liczba: realny stan konta do wydatków (kotwica + operacje po niej). Pod spodem: co zostanie, jeśli wykorzystasz
+     wszystkie limity i zapłacisz wszystko, co zaplanowane. Bez podanego stanu konta — wynik rachunku okresu (periodCalc). */
+  const pc=periodCalc(b,ym),acc=cur?mainAcc():null,bal=acc?accBal(acc):null;
+  const parts=b.cats.map((c,i)=>({c,i,name:c.name,color:CC(i),limit:c.varLimit,spent:c.manual,w:Math.max(c.varLimit,c.manual),left:r2(c.varLimit-c.manual)})).filter(x=>x.w>0.5);
+  const remain=r2(sum(parts,x=>Math.max(0,x.left))),incLeft=cur?r2(sum(pc.inc.rows.filter(r=>r.day&&perDate(ym,r.day)>today()),r=>r.amount)):0;
+  const main=bal!=null?bal:pc.free,after=bal!=null?r2(bal+incLeft-remain-pc.pending):pc.after;
+  const ord=x=>x.left>0.5?0:x.left<-0.5?2:1,rows=[...parts].sort((x,y)=>ord(x)-ord(y)||y.left-x.left);
+  return`<section class="card hero ${main<0?'neg':''}">
+    <div class="h"><span>${main<0?'Brakuje':'Zostało'}${cur?'':' — '+ymLabel(ym)}</span>${st==='warn'?'<span class="badge warn">szybsze tempo</span>':''}${cur?`<button class="link" data-act="balEdit">${bal!=null?'zmień stan konta':'podaj stan konta'}</button>`:''}</div>
+    ${gaugeCats(parts,pace,`<div class="big">${fmt(Math.abs(main),0)}<small> zł</small></div><small>${bal!=null?`${esc(acc.name)} · stan z ${dLabel(acc.bal.date)}`:'wynik rachunku okresu'}</small>`)}
+    <div class="hero-after ${after<0?'neg':''}"><span>Gdybyś wykorzystała wszystko</span><b class="num">${after<0?'−':''}${zl(Math.abs(after))}</b></div>
+    <div class="meta" style="text-align:center;margin-top:6px">limity do wykorzystania ${zl(remain,0)} · zaplanowane niezapłacone ${zl(pc.pending,0)}${incLeft>0.5?` · wpływy do końca okresu +${zl(incLeft,0)}`:''}</div>
+    <div class="lg">${rows.map(x=>{const av=catAvg(x.c.id);return`<button class="lgr ${x.left>0.5?'has':x.limit>0&&x.left<-0.5?'over':''}" data-act="insTx" data-id="${x.c.id}"><i style="background:${x.color}"></i><span class="rt"><b>${esc(x.name)}</b><small>wydano ${zl(x.spent,0)}${x.limit>0?` z ${zl(x.limit,0)}`:' · bez limitu'}${av!=null?` · zwykle ${zl(av,0)}`:''}</small></span><span class="lv num">${x.left>0.5?`zostało <b>${zl(x.left)}</b>`:x.left<-0.5?(x.limit>0?`ponad o ${zl(-x.left)}`:zl(x.spent)):'wykorzystany'}</span></button>`}).join('')}</div>
   </section>`;
 }
 function targetCard(){
@@ -2354,6 +2392,13 @@ const ACT={
     S.expenses.push(x.e);S.dupLog=S.dupLog.filter(z=>z!==x);ledSyncAll(S);$('#sheet').close();done();toast('Przywrócono ręczny wpis — to dwa osobne wydatki');
   },
   splitClear(d){const l=S.ledger.find(x=>x.id===d.id);if(!l)return;const was=l.split;delete l.split;ledSyncAll(S);$('#sheet').close();done();toast('Podział usunięty — operacja liczy się w jednej kategorii',{label:'Cofnij',fn(){l.split=was;ledSyncAll(S);done()}})},
+  balEdit(){
+    const accs=S.accounts.filter(a=>a.kind==='konto'),cur=mainAcc()||accs.find(a=>a.name===S.settings.lastBank)||accs[0];if(!accs.length){toast('Najpierw dodaj konto w Ustawieniach');return}
+    sheet({title:'Stan konta do wydatków',desc:'Wpisz saldo z aplikacji banku. Licznik na Starcie pokaże tę kwotę i sam odejmie operacje, które dojdą w Historii po tej dacie.',fields:[
+      {k:'acc',label:'Konto',type:'select',opts:accs.map(a=>[a.name,a.name]),value:cur?.name},
+      {k:'amount',label:'Saldo',type:'amount',value:cur&&cur.bal?accBal(cur):'',req:1,auto:1,half:1},{k:'date',label:'Stan na dzień',type:'date',value:today(),req:1,half:1}],
+      onSubmit(v){const a=S.accounts.find(x=>x.name===v.acc);if(!a)return false;a.bal={date:v.date,amount:v.amount};S.settings.mainAcc=a.name}});
+  },
   dupNo(d){S.dismissed[`dup:${d.e}:${d.l}`]=1;done()},
   fixInfo(d){
     const it=item(d.id);if(!it)return;const m=M(U.ym),fs=fixStat(it.id),auto=!!(m.fxAuto&&m.fxAuto[it.id]),by={},eff=it.nextAmount!=null&&validYM(it.nextFrom)&&it.nextFrom<=ymNow(),cur=eff?it.nextAmount:it.amount,pend=!eff&&it.nextAmount!=null&&validYM(it.nextFrom);
@@ -2675,7 +2720,7 @@ function monthStats(ym){
 }
 
 /* ---------- widok: Transakcje ---------- */
-const CC=i=>`var(--c${i<8?i+1:9})`;
+const CC=i=>`var(--c${i<20?i+1:21})`;
 function donut(parts,o={}){
   const sz=o.size||170,th=o.th||24,r=(sz-th)/2,C=2*Math.PI*r,tot=sum(parts,p=>Math.max(0,p.v))||1,act=parts.filter(p=>p.v>0);let off=0,g='';
   for(const p of act){const len=p.v/tot*C,vis=Math.max(.5,len-(act.length>1?2:0));
