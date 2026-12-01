@@ -500,7 +500,18 @@ const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const sum=(a,f)=>a.reduce((s,x)=>s+(f?f(x):x),0);
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const today=()=>iso(new Date());
-const ymNow=()=>today().slice(0,7);
+const calNow=()=>today().slice(0,7);
+/* Okres rozliczeniowy zaczyna się w dniu settings.periodDay (np. 10.) i nosi nazwę miesiąca, w którym się zaczyna.
+   Klucz 'RRRR-MM' w całej aplikacji oznacza taki okres; przy periodDay=1 to zwykły miesiąc kalendarzowy. */
+const PD=()=>{try{return Math.min(28,Math.max(1,+S.settings.periodDay||1))}catch(e){return 1}};
+const perOf=d=>{const P=PD();return P>1&&+d.slice(8,10)<P?ymAdd(d.slice(0,7),-1):d.slice(0,7)};
+const ymNow=()=>perOf(today());
+const perDate=(ym,day)=>{const m=day>=PD()?ym:ymAdd(ym,1);return`${m}-${pad(Math.min(day,daysIn(m)))}`};
+const perStart=ym=>`${ym}-${pad(PD())}`;
+const perEnd=ym=>PD()===1?`${ym}-${pad(daysIn(ym))}`:`${ymAdd(ym,1)}-${pad(PD()-1)}`;
+const dayNum=d=>Math.round(Date.parse(d+'T12:00:00Z')/864e5);
+const perDays=ym=>dayNum(perEnd(ym))-dayNum(perStart(ym))+1;
+const perLabel=ym=>PD()===1?ymLabel(ym):`${PD()} ${MIES_S[+ym.slice(5)-1]} – ${PD()-1} ${MIES_S[+ymAdd(ym,1).slice(5)-1]}`;
 const ymAdd=(ym,n)=>{let[y,m]=ym.split('-').map(Number);m+=n-1;y+=Math.floor(m/12);m=(m%12+12)%12+1;return`${y}-${pad(m)}`};
 const ymDiff=(a,b)=>{const[y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return(y2-y1)*12+m2-m1};
 const daysIn=ym=>{const[y,m]=ym.split('-').map(Number);return new Date(y,m,0).getDate()};
@@ -550,7 +561,7 @@ function defaults(){
   return{
     v:2,createdYM:ymNow(),updatedAt:null,
     settings:{theme:'auto',phase:1,incomes:[{id:'inc1',name:'Wynagrodzenie',amount:0,day:10,from:''}],surplusSources:['Zlecenie','Premia','Inne'],
-      monthCost:0,avgSurplus:0,simRoll:true,simFuture:false,lastExport:null,lastCat:null,split:[50,30,20],edit:false},
+      monthCost:0,avgSurplus:0,periodDay:1,simRoll:true,simFuture:false,lastExport:null,lastCat:null,split:[50,30,20],edit:false},
     debts:[],
     categories:[{id:'zycie',name:'Życie codzienne',b:'n'},{id:'mieszkanie',name:'Mieszkanie',b:'n'},{id:'transport',name:'Transport',b:'n'},{id:'zdrowie',name:'Zdrowie',b:'n'},{id:'subs',name:'Subskrypcje',b:'w'},{id:'inne',name:'Zakupy i inne',b:'w'}],
     /* reguły auto-kategoryzacji importu: m = wzorzec w opisie transakcji; pierwsza pasująca wygrywa */
@@ -623,7 +634,7 @@ function save(touch=true){
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){STORE_OK=false;if(!save.warned){save.warned=1;setTimeout(()=>toast('Uwaga: ta przeglądarka nie zapisuje danych (tryb podglądu lub prywatny)'),400)}}
 }
 const tsLabel=ms=>{if(!ms)return'—';const d=new Date(ms),t=iso(d);return`${t===today()?'dziś':dLabel(t)+(t.slice(0,4)!==today().slice(0,4)?' '+t.slice(0,4):'')}, ${pad(d.getHours())}:${pad(d.getMinutes())}`};
-const U={tab:'start',ym:ymNow(),scope:'lawina',open:new Set(),q:{amt:'',note:'',date:null},hint:true,tx:{q:'',b:'',seg:'sum'},h:{q:'',f:'all',bank:'',seg:'ops',plan:''}};
+const U={tab:'start',ym:ymNow(),scope:'lawina',open:new Set(),q:{amt:'',note:'',date:null},hint:true,tx:{q:'',b:'',seg:'sum'},h:{q:'',f:'all',bank:'',seg:'ops',plan:'',ym:'',sort:'',max:200}};
 let _sim=null;
 
 /* ---------- model: miesiąc, budżet ---------- */
@@ -649,7 +660,7 @@ function budget(ym){
     else if(it.type==='res'){c.res+=plan;c.rows.push({it,plan,act:plan})}
     else{c.varLimit+=plan;c.rows.push({it,plan,act:null})}
   }
-  for(const e of S.expenses)if(e.date.slice(0,7)===ym&&by[e.cat]&&!e.fx)by[e.cat].manual+=e.amount;
+  for(const e of S.expenses)if(perOf(e.date)===ym&&by[e.cat]&&!e.fx)by[e.cat].manual+=e.amount;
   const t={cats,limit:0,fixed:0,res:0,varLimit:0,manual:0};
   for(const c of cats){c.spent=c.fixed+c.res+c.manual;c.left=c.limit-c.spent;for(const k of['limit','fixed','res','varLimit','manual'])t[k]+=c[k]}
   t.spent=t.fixed+t.res+t.manual;t.left=t.limit-t.spent;
@@ -664,8 +675,8 @@ function bilans(ym){
 }
 function surplusInfo(ym){
   const extra=sum(M(ym).extras,e=>e.amount);
-  const alloc=sum(S.debtEvents.filter(e=>e.kind==='nadplata'&&e.date.slice(0,7)===ym),e=>e.amount)
-    +sum(S.goalEvents.filter(e=>e.goal==='cushion'&&e.amount>0&&e.date.slice(0,7)===ym),e=>e.amount);
+  const alloc=sum(S.debtEvents.filter(e=>e.kind==='nadplata'&&perOf(e.date)===ym),e=>e.amount)
+    +sum(S.goalEvents.filter(e=>e.goal==='cushion'&&e.amount>0&&perOf(e.date)===ym),e=>e.amount);
   return{extra,alloc,free:Math.max(0,r2(extra-alloc))};
 }
 function resBalance(it){
@@ -685,7 +696,7 @@ function cDue(ym){
   const n=ymAdd(ym,1);return`${n}-${pad(Math.min(D,daysIn(n)))}`;
 }
 const cPayYM=ym=>(cDue(ym)||cStart(ymAdd(ym,1))).slice(0,7);
-const cPeriod=ym=>S.card.period==='cycle'?[cStart(ym),cClose(ym)]:[ym+'-01',`${ym}-${pad(daysIn(ym))}`];
+const cPeriod=ym=>S.card.period==='cycle'?[cStart(ym),cClose(ym)]:[perStart(ym),perEnd(ym)];
 /* Obciążenia karty w przedziale dat: wydatki oznaczone „kartą” + stałe pozycje „kartą” (od dnia włączenia trybu, wliczane z góry). */
 function cardSpend(from,to){
   let man=0,fix=0;const c=S.card;
@@ -716,7 +727,7 @@ function addDebtEvent(d,amount,kind,date,ym){
   let principal=kind==='rata'?amount-(d.fees||0)-interestOf(d):amount;
   principal=r2(Math.min(d.balance,principal));
   d.balance=r2(d.balance-principal);
-  const ev={id:uid(),debt:d.id,date,amount,kind,principal,ym:ym||date.slice(0,7)};
+  const ev={id:uid(),debt:d.id,date,amount,kind,principal,ym:ym||perOf(date)};
   S.debtEvents.push(ev);return ev;
 }
 function delDebtEvent(id){
@@ -725,7 +736,7 @@ function delDebtEvent(id){
   S.debtEvents.splice(i,1);
 }
 function addGoalEvent(goal,amount,date,note,x){
-  const ev=Object.assign({id:uid(),goal,amount,date,note:note||'',ym:date.slice(0,7)},x);
+  const ev=Object.assign({id:uid(),goal,amount,date,note:note||'',ym:perOf(date)},x);
   if(goal==='jar')S.goals.jar.balance=r2(S.goals.jar.balance+amount);
   else{const c=S.goals.cushion;let acc=c.account+amount;ev.fromCash=0;if(acc<0){ev.fromCash=-acc;c.cash=r2(Math.max(0,c.cash+acc));acc=0}c.account=r2(acc)}
   S.goalEvents.push(ev);return ev;
@@ -787,7 +798,7 @@ const sim=()=>_sim||(_sim=simulate());
 
 /* ---------- model: płatności ---------- */
 function payments(ym){
-  const out=[],m=M(ym),st=S.settings,dim=daysIn(ym);
+  const out=[],m=M(ym),st=S.settings;
   for(const d of S.debts){
     if(d.payment<=0)continue;const ev=rataEv(d.id,ym);if(d.balance<=0&&!ev)continue;
     out.push({key:'d:'+d.id,name:/^rat/i.test(d.name)?d.name:'Rata: '+d.name,amount:ev?ev.amount:Math.min(d.payment,r2(d.balance+interestOf(d)+(d.fees||0))),day:d.day,paid:!!ev,noDay:!d.day});
@@ -801,20 +812,20 @@ function payments(ym){
   if(j.monthly>0&&(j.balance<j.target||jev))out.push({key:'jar:x',name:'Wpłata: '+j.name,amount:jev?jev.amount:j.monthly,day:j.day,paid:!!jev});
   if(S.card.on||S.cardPays.length)for(const cy of[ymAdd(ym,-1),ym]){
     if(cPayYM(cy)!==ym)continue;const c=cardCycle(cy);if(c.spent<=0&&c.paid<=0)continue;
-    out.push({key:'c:'+cy,name:`Spłata karty — wyciąg z ${dLabel(c.close)}`,amount:c.full?c.full.amount:c.due>0?c.due:c.paid,day:c.dueDate?+c.dueDate.slice(8):null,paid:!!c.full||(c.closed&&c.due<=0.005)});
+    out.push({key:'c:'+cy,name:`Spłata karty — wyciąg z ${dLabel(c.close)}`,amount:c.full?c.full.amount:c.due>0?c.due:c.paid,day:c.dueDate?+c.dueDate.slice(8):null,date:c.dueDate||null,paid:!!c.full||(c.closed&&c.due<=0.005)});
   }
   for(const r of income(ym).rows)if(r.day&&r.amount>0)out.push({key:'in:'+r.id,name:'Wpływ: '+r.name,amount:r.amount,day:r.day,inflow:true});
-  const now=ymNow(),td=+today().slice(8);
+  const now=ymNow(),td=today();
   for(const p of out){
-    p.day=p.day?Math.min(p.day,dim):null;
-    p.late=!p.inflow&&!p.paid&&(ym<now||(ym===now&&p.day&&p.day<td));
-    p.inDays=ym===now&&p.day?p.day-td:null;
+    p.date=p.date||(p.day?perDate(ym,p.day):null);p.day=p.date?+p.date.slice(8):null;p.mon=p.date?MIES_S[+p.date.slice(5,7)-1]:'';
+    p.late=!p.inflow&&!p.paid&&(ym<now||(ym===now&&!!p.date&&p.date<td));
+    p.inDays=ym===now&&p.date?dayNum(p.date)-dayNum(td):null;
   }
-  return out.sort((a,b)=>(a.day||99)-(b.day||99));
+  return out.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
 }
 function togglePay(key,ym){
   const[k,id]=key.split(':'),m=M(ym),p=payments(ym).find(x=>x.key===key);if(!p)return;
-  const date=ym===ymNow()?today():`${ym}-${pad(p.day||1)}`;
+  const date=ym===ymNow()?today():p.date||perStart(ym);
   if(k==='d'){const ev=rataEv(id,ym);ev?delDebtEvent(ev.id):addDebtEvent(debt(id),p.amount,'rata',date,ym)}
   else if(k==='i'){m.paid=m.paid||{};m.paid[id]=!m.paid[id]}
   else if(k==='jar'){const ev=S.goalEvents.find(e=>e.goal==='jar'&&e.auto&&e.ym===ym);ev?delGoalEvent(ev.id):addGoalEvent('jar',p.amount,date,'wpłata miesięczna',{ym,auto:true})}
@@ -880,7 +891,7 @@ function applyOps(ops){
     }
     else if(o.op==='goalEvent'){
       if(o.del)delGoalEvent(o.id);
-      else if(!S.goalEvents.some(e=>e.id===o.id))addGoalEvent(o.goal==='jar'?'jar':'cushion',o.amount,o.date,o.note,o.auto?{auto:true,ym:o.ym||o.date.slice(0,7)}:null).id=o.id;
+      else if(!S.goalEvents.some(e=>e.id===o.id))addGoalEvent(o.goal==='jar'?'jar':'cushion',o.amount,o.date,o.note,o.auto?{auto:true,ym:o.ym||perOf(o.date)}:null).id=o.id;
     }
     else throw new Error('nieznana operacja: '+o.op);
   }
@@ -1032,12 +1043,12 @@ function cloudCard(){
 /* ---------- widok: nagłówek, nawigacja ---------- */
 const TABS=[['start','Start','home'],['transakcje','Transakcje','tx'],['historia','Historia','hist'],['budzet','Budżet','budget'],['dlugi','Długi','debt'],['cele','Cele','goal']];
 function headerHTML(){
-  const dark=document.documentElement.dataset.theme==='dark',monthly=U.tab!=='cele'&&U.tab!=='ustawienia';
+  const dark=document.documentElement.dataset.theme==='dark',monthly=!['cele','ustawienia','historia'].includes(U.tab);
   return`<div class="brand">Finanse domowe</div>
   <div class="month">${monthly?`
     <button class="ib" data-act="month" data-d="-1" aria-label="Poprzedni miesiąc">${ico('l')}</button>
-    <b>${ymLabel(U.ym)}</b>
-    <button class="ib" data-act="month" data-d="1" aria-label="Następny miesiąc">${ico('r')}</button>`:`<b style="text-align:left;padding-left:4px">${U.tab==='cele'?'Cele':'Ustawienia'}</b>`}
+    <b>${perLabel(U.ym)}</b>
+    <button class="ib" data-act="month" data-d="1" aria-label="Następny miesiąc">${ico('r')}</button>`:`<b style="text-align:left;padding-left:4px">${U.tab==='cele'?'Cele':U.tab==='historia'?'Historia':'Ustawienia'}</b>`}
   </div>
   <div class="hr">${monthly&&U.ym!==ymNow()?`<button class="btn sm" data-act="monthNow">Dziś</button>`:''}
     <button class="ib thm" data-act="theme" aria-label="${dark?'Włącz jasny motyw':'Włącz ciemny motyw'}">${ico(dark?'sun':'moon')}</button>
@@ -1073,15 +1084,15 @@ function phaseBanner(){
 
 /* ---------- widok: Start ---------- */
 function heroCard(b,ym){
-  const cur=ym===ymNow(),td=+today().slice(8),dl=daysIn(ym)-td+1;
-  const pct=b.varLimit>0?clamp(b.manual/b.varLimit,0,1):0,pace=cur?td/daysIn(ym):null;
+  const cur=ym===ymNow(),pdn=perDays(ym),td=dayNum(today())-dayNum(perStart(ym))+1,dl=pdn-td+1;
+  const pct=b.varLimit>0?clamp(b.manual/b.varLimit,0,1):0,pace=cur?td/pdn:null;
   const st=b.left<0?'bad':cur&&b.varLimit>0&&b.manual/b.varLimit>pace+.1?'warn':'';
   const bl=bilans(ym);
   if(b.limit<=0)return`<section class="card hero"><div class="h">Wydane ${cur?'w tym miesiącu':'— '+ymLabel(ym)}</div><div class="big">${fmt(b.manual,0)}<small> zł</small></div>
     <div class="sub">Ustaw limity kategorii, a zobaczysz tutaj, ile zostało do końca miesiąca.</div><div class="btns"><button class="btn sm primary" data-act="tab" data-tab="budzet">Ustaw budżet</button></div></section>`;
   /* Główna liczba: wpływy z miesiąca minus raty, koszty stałe, słoik i CAŁY budżet zmienny (limity liczone na maksa).
      Wpłaty na poduszkę i nadpłaty długów celowo NIE wchodzą do rachunku — odkłada się to, co tu zostaje. */
-  const inc=income(ym),inYM=e=>e.date.slice(0,7)===ym,j=S.goals.jar;
+  const inc=income(ym),inYM=e=>perOf(e.date)===ym,j=S.goals.jar;
   const jar=Math.max(bl.jar,sum(S.goalEvents.filter(e=>e.goal==='jar'&&inYM(e)),e=>e.amount));
   const saved=r2(sum(S.debtEvents.filter(e=>e.kind==='nadplata'&&inYM(e)),e=>e.amount)+sum(S.goalEvents.filter(e=>e.goal==='cushion'&&inYM(e)),e=>e.amount));
   const fixed=b.fixed+b.res,varMax=sum(b.cats,c=>Math.max(c.varLimit,c.manual)),free=r2(inc.total-bl.raty-fixed-jar-varMax);
@@ -1125,7 +1136,7 @@ function nextPayCard(){
   const p=nextPayment(),ym=ymNow();
   if(!p)return`<section class="card"><div class="h">Najbliższa płatność</div><div class="nm">Wszystko opłacone</div><div class="foot">W tym miesiącu nie ma już nic do zapłaty.</div></section>`;
   return`<section class="card"><div class="h">Najbliższa płatność</div><div class="nm">${esc(p.name.replace(/^Rata: /,''))}</div><div class="mid num">${zl(p.amount)}</div>
-    <div class="foot" ${p.late?'style="color:var(--danger);font-weight:600"':''}>${p.day?`${p.day} ${MIES_D[+ym.slice(5)-1]} · ${payWhen(p)}`:`<button class="link" data-act="tab" data-tab="ustawienia">Ustaw datę płatności</button>`}</div>
+    <div class="foot" ${p.late?'style="color:var(--danger);font-weight:600"':''}>${p.date?`${dLabel(p.date)} · ${payWhen(p)}`:`<button class="link" data-act="tab" data-tab="ustawienia">Ustaw datę płatności</button>`}</div>
     <button class="btn sm" data-act="payNext" data-key="${p.key}">Zapłacone</button></section>`;
 }
 function surplusBanner(ym){
@@ -1135,7 +1146,7 @@ function surplusBanner(ym){
     ${to?`<button class="btn primary sm" data-act="surplusApply" data-ym="${ym}">Zapisz ${t.type==='debt'?'nadpłatę':'wpłatę'}</button>`:''}</div>`;
 }
 function quickCard(b,ym){
-  const q=U.q,cur=ym===ymNow(),date=q.date||(cur?today():`${ym}-${ym<ymNow()?pad(daysIn(ym)):'01'}`);
+  const q=U.q,cur=ym===ymNow(),date=q.date||(cur?today():ym<ymNow()?perEnd(ym):perStart(ym));
   const cats=[...b.cats].sort((a,c)=>(c.varLimit>0)-(a.varLimit>0));
   return`<section class="card quick" id="quick">
     <div class="h">Szybki wydatek</div>
@@ -1155,7 +1166,7 @@ function expRow(e){
   const c=cat(e.cat);
   return`<button class="row" data-act="expEdit" data-id="${e.id}"><span class="rt"><b>${esc(e.note||c?.name||'Wydatek')}</b><small>${esc(c?.name||'—')} · ${dLabel(e.date)}${e.card?' · kartą':''}</small></span><span class="am num">${zl(e.amount)}</span></button>`;
 }
-function monthExpenses(ym){return S.expenses.filter(e=>e.date.slice(0,7)===ym).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts)}
+function monthExpenses(ym){return S.expenses.filter(e=>perOf(e.date)===ym).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts)}
 function recentCard(ym){
   const ex=monthExpenses(ym);
   return`<section class="card"><div class="h"><span>Ostatnie wydatki</span>${ex.length>6?`<button class="link" data-act="tab" data-tab="budzet">wszystkie (${ex.length})</button>`:''}</div>
@@ -1199,9 +1210,9 @@ function paymentsCard(ym){
   const ps=payments(ym),due=ps.filter(p=>!p.inflow),paid=due.filter(p=>p.paid),ms=MIES_S[+ym.slice(5)-1];
   const noDay=due.some(p=>p.noDay);
   return`<section class="card"><div class="h"><span>Płatności</span><small style="white-space:nowrap">${paid.length} z ${due.length} · zostało ${zl(sum(due.filter(p=>!p.paid),p=>p.amount),0)}</small></div>
-    <div>${ps.map(p=>p.inflow?`<div class="pay inflow"><span class="sp">${ico('in',18)}</span><span class="day">${p.day}<small>${ms}</small></span><span class="nm"><b>${esc(p.name)}</b></span><span class="am num">+${zl(p.amount)}</span></div>`
+    <div>${ps.map(p=>p.inflow?`<div class="pay inflow"><span class="sp">${ico('in',18)}</span><span class="day">${p.day}<small>${p.mon}</small></span><span class="nm"><b>${esc(p.name)}</b></span><span class="am num">+${zl(p.amount)}</span></div>`
       :`<label class="pay ${p.paid?'paid':''} ${p.late?'late':''}"><input type="checkbox" data-change="pay" data-key="${p.key}" data-ym="${ym}" ${p.paid?'checked':''} aria-label="Zapłacone: ${esc(p.name)}">
-        <span class="day">${p.day||'–'}<small>${p.day?ms:''}</small></span><span class="nm"><b>${esc(p.name)}</b><small>${payWhen(p)}</small></span><span class="am num">${zl(p.amount)}</span></label>`).join('')}</div>
+        <span class="day">${p.day||'–'}<small>${p.mon}</small></span><span class="nm"><b>${esc(p.name)}</b><small>${payWhen(p)}</small></span><span class="am num">${zl(p.amount)}</span></label>`).join('')}</div>
     ${noDay?`<div class="note">Brakuje dat rat. <button class="link" data-act="tab" data-tab="ustawienia">Uzupełnij w Ustawieniach</button>, a lista ułoży się chronologicznie.</div>`:''}</section>`;
 }
 function setupCard(){
@@ -1289,18 +1300,18 @@ function expensesCard(ym){
 }
 /* Tabela miesiąca (CSV): każdy zakup, opłata, rata, wpłata i wpływ w osobnym wierszu — do poprawek w arkuszu. */
 function monthRows(ym){
-  const m=M(ym),rows=[],nm=id=>cat(id)?.name||'',dd=day=>day?`${ym}-${pad(Math.min(day,daysIn(ym)))}`:'',kk=c=>c?'karta kredytowa':'';
+  const m=M(ym),rows=[],nm=id=>cat(id)?.name||'',dd=day=>day?perDate(ym,day):'',kk=c=>c?'karta kredytowa':'';
   const add=(date,typ,kat,opis,kwota,plat,status,id)=>rows.push([date,typ,kat,opis,kwota,plat,status,'','',id]);
-  for(const e of S.expenses)if(e.date.slice(0,7)===ym&&!e.fx)add(e.date,e.cat?'Zakup':'Oszczędności',nm(e.cat),e.note||'',e.amount,kk(e.card),'zapłacone',e.id);
+  for(const e of S.expenses)if(perOf(e.date)===ym&&!e.fx)add(e.date,e.cat?'Zakup':'Oszczędności',nm(e.cat),e.note||'',e.amount,kk(e.card),'zapłacone',e.id);
   for(const it of S.items){
     if(it.type==='fix')add(dd(it.day),'Koszt stały',nm(it.cat),it.name,m.fixed[it.id]??itemAmt(it,ym),kk(it.card),it.day?(m.paid&&m.paid[it.id]?'zapłacone':'do zapłaty'):'',it.id);
     else if(it.type==='res')add('','Rezerwa (odkładane)',nm(it.cat),it.name,itemAmt(it,ym),'','',it.id);
   }
   for(const p of S.reservePays)if(p.ym===ym){const it=item(p.item);add(p.date,'Rachunek z rezerwy',it?nm(it.cat):'',it?it.name:'',p.amount,'','zapłacone',p.id)}
   for(const p of payments(ym))if(p.key.startsWith('d:')){const id=p.key.slice(2),ev=rataEv(id,ym);add(ev?ev.date:dd(p.day),'Rata','Długi',debt(id)?.name||p.name,p.amount,'',p.paid?'zapłacone':'do zapłaty',ev?ev.id:id)}
-  for(const e of S.debtEvents)if(e.kind==='nadplata'&&e.date.slice(0,7)===ym)add(e.date,'Nadpłata długu','Długi',debt(e.debt)?.name||'',e.amount,'','zapłacone',e.id);
-  for(const e of S.goalEvents)if(e.date.slice(0,7)===ym)add(e.date,e.amount<0?'Wypłata z oszczędności':'Oszczędności',e.goal==='jar'?'Słoik':'Poduszka',e.note||(e.goal==='jar'?S.goals.jar.name:''),Math.abs(e.amount),'','',e.id);
-  for(const p of S.cardPays)if(p.date.slice(0,7)===ym)add(p.date,'Spłata karty','Karta kredytowa',`wyciąg z ${dLabel(cClose(p.cycle))}`,p.amount,'','zapłacone',p.id);
+  for(const e of S.debtEvents)if(e.kind==='nadplata'&&perOf(e.date)===ym)add(e.date,'Nadpłata długu','Długi',debt(e.debt)?.name||'',e.amount,'','zapłacone',e.id);
+  for(const e of S.goalEvents)if(perOf(e.date)===ym)add(e.date,e.amount<0?'Wypłata z oszczędności':'Oszczędności',e.goal==='jar'?'Słoik':'Poduszka',e.note||(e.goal==='jar'?S.goals.jar.name:''),Math.abs(e.amount),'','',e.id);
+  for(const p of S.cardPays)if(perOf(p.date)===ym)add(p.date,'Spłata karty','Karta kredytowa',`wyciąg z ${dLabel(cClose(p.cycle))}`,p.amount,'','zapłacone',p.id);
   for(const r of income(ym).rows)add(dd(r.day),'Wpływ','Dochód stały',r.name,r.amount,'','',r.id);
   for(const e of m.extras)add(e.date,'Wpływ','Nadwyżka',[e.src,e.note].filter(Boolean).join(' · '),e.amount,'','',e.id);
   return rows.sort((a,b)=>(a[0]||'9999').localeCompare(b[0]||'9999'));
@@ -1539,13 +1550,13 @@ function drawCharts(){
         ...s.months.slice(0,hz).map(m=>({label:ymShort(m.ym),tip:'Koniec: '+ymLabel(m.ym),v:Math.round(law?m.lawina:m.all),proj:1,mark:m.notes.some(n=>/spłacone/.test(n)),note:m.notes.join(' · ')}))];
       drawLine(el,pts,{label:'Prognoza spadku zadłużenia'});
     }else if(k==='pace'){
-      const ym=U.ym,b=budget(ym),dim=daysIn(ym),cur=ym===ymNow(),td=ym<ymNow()?dim:cur?+today().slice(8):0;
-      const per=Array(dim+1).fill(0);for(const e of S.expenses)if(e.date.slice(0,7)===ym&&e.cat&&!e.fx)per[+e.date.slice(8)]+=e.amount;
-      let acc=0;const pts=[];for(let d=1;d<=dim;d++){acc+=per[d];pts.push({label:String(d),tip:`${d} ${MIES_D[+ym.slice(5)-1]}`,v:d<=td?r2(acc):null,mark:d===td&&cur,now:1})}
+      const ym=U.ym,b=budget(ym),dim=perDays(ym),cur=ym===ymNow(),s0=dayNum(perStart(ym)),td=ym<ymNow()?dim:cur?dayNum(today())-s0+1:0;
+      const per=Array(dim+2).fill(0);for(const e of S.expenses)if(perOf(e.date)===ym&&e.cat&&!e.fx)per[clamp(dayNum(e.date)-s0+1,1,dim)]+=e.amount;
+      let acc=0;const pts=[];for(let d=1;d<=dim;d++){acc+=per[d];const dt=iso(new Date((s0+d-1)*864e5));pts.push({label:String(+dt.slice(8)),tip:dLabel(dt),v:d<=td?r2(acc):null,mark:d===td&&cur,now:1})}
       drawLine(el,pts,{ref:pts.map((_,i)=>b.varLimit*(i+1)/dim),refLabel:'równe tempo',h:170,label:'Tempo wydatków zmiennych w miesiącu'});
     }else if(k==='vol'){
       const id=el.dataset.cat,now=ymNow(),ms=[...Array(7)].map((_,i)=>ymAdd(now,i-6));
-      const v=ms.map(m=>sum(S.expenses.filter(e=>e.cat===id&&e.amount>0&&e.date.slice(0,7)===m),e=>e.amount)),avg=sum(v.slice(0,6))/6;
+      const v=ms.map(m=>sum(S.expenses.filter(e=>e.cat===id&&e.amount>0&&perOf(e.date)===m),e=>e.amount)),avg=sum(v.slice(0,6))/6;
       drawLine(el,ms.map((m,i)=>({label:MIES_S[+m.slice(5)-1],tip:ymLabel(m)+(i===6?' (w toku)':''),v:Math.round(v[i]),proj:i===6})),{ref:ms.map(()=>avg),refLabel:'średnia',h:180,label:'Miesięczne wydatki w kategorii'});
     }else if(k==='trend'){
       const rows=[];for(let i=5;i>=0;i--){const ym=ymAdd(U.ym,-i),has=ym>=S.createdYM&&ym<=ymNow();rows.push({label:MIES_S[+ym.slice(5)-1],tip:ymLabel(ym),v:has?budget(ym).spent:0,part:ym===ymNow()})}
@@ -1635,7 +1646,7 @@ const ACT={
     const ap=S.plans.find(x=>x.active);if(ap)e.plan=ap.id;
     S.expenses.push(e);S.settings.lastCat=d.cat;U.q={amt:'',note:'',date:U.ym===ymNow()?null:date};
     document.activeElement?.blur();done();
-    const c=budget(date.slice(0,7)).cats.find(c=>c.id===d.cat);
+    const c=budget(perOf(date)).cats.find(c=>c.id===d.cat);
     toast(`Zapisano ${zl(amt)} · ${esc(c.name)}${e.card?' · kartą':''}${c.limit>0&&c.left<0?` — ponad limit o ${zl(-c.left,0)}`:''}`,{label:'Cofnij',fn(){S.expenses=S.expenses.filter(x=>x.id!==e.id);done()}});
   },
   ledAdd(){composer(null)},
@@ -1668,7 +1679,9 @@ const ACT={
     try{await navigator.clipboard.writeText(txt);toast('Skopiowano — wklej w rozmowie z Claude')}catch(e){toast('Nie udało się skopiować')}
   },
   editOff(){S.settings.edit=false;save(false);render()},
-  ledF(d){U.h.f=d.f;render()},
+  ledF(d){U.h.f=d.f;U.h.max=200;render()},
+  ledMore(){U.h.max=(U.h.max||200)+200;const y=scrollY;render();scrollTo(0,y)},
+  ledSort(){U.h.sort=U.h.sort==='amt'?'':'amt';U.h.max=200;render()},
   ledBank(d){U.h.bank=d.b;render()},
   ledBulk(){
     const l=ledList(U.ym).filter(x=>LBUD.includes(x.type)&&!x.inB&&cat(x.cat));if(!l.length)return;
@@ -1695,6 +1708,8 @@ const ACT={
   txSeg(d){U.tx.seg=d.s;if(U.tab!=='transakcje'){U.tab='transakcje';history.replaceState(null,'','#transakcje')}render();scrollTo(0,0)},
   txF(d){U.tx.b=d.b;render()},
   insX(d){S.dismissed[d.id]=1;done()},
+  insTx(d){U.tx.seg='lista';U.tx.q=cat(d.id)?.name||'';U.tx.b='';U.tx.sort='amt';U.tab='transakcje';history.replaceState(null,'','#transakcje');render();scrollTo(0,0)},
+  txSort(){U.tx.sort=U.tx.sort==='amt'?'':'amt';render()},
   insVol(d){
     const c=cat(d.id);if(!c)return;
     sheet({title:`Zmienność: ${esc(c.name)}`,desc:'Miesięczne sumy z ostatnich 6 miesięcy i bieżący miesiąc (linia przerywana). Szara linia to średnia.',submit:'Zamknij',
@@ -1859,7 +1874,7 @@ const ACT={
     const it=item(d.id);
     sheet({title:`Rachunek — ${esc(it.name)}`,desc:`W rezerwie: ${zl(resBalance(it))}. Zapłata schodzi z rezerwy, nie z bieżącego budżetu.`,fields:[
       {k:'amount',label:'Kwota rachunku',type:'amount',value:it.bill||'',req:1,min:0.01,auto:1},{k:'date',label:'Data',type:'date',value:today(),req:1}],submit:'Zapisz płatność',
-      onSubmit(v){S.reservePays.push({id:uid(),item:it.id,ym:v.date.slice(0,7),date:v.date,amount:v.amount});if(validYM(it.nextDue))it.nextDue=ymAdd(it.nextDue,it.period||12)}});
+      onSubmit(v){S.reservePays.push({id:uid(),item:it.id,ym:perOf(v.date),date:v.date,amount:v.amount});if(validYM(it.nextDue))it.nextDue=ymAdd(it.nextDue,it.period||12)}});
   },
   goalMove(d){
     const jar=d.goal==='jar',neg=d.sign==='-1',nm=jar?'słoik':'poduszka';
@@ -1873,8 +1888,9 @@ const ACT={
     sheet({title:'Plan i prognozy',fields:[
       {k:'phase',label:'Aktualna faza',type:'select',opts:phases().map(p=>[p.n,`Faza ${p.n}: ${p.t}`]),value:st.phase},
       {k:'monthCost',label:'Koszt 1 miesiąca życia',type:'amount',value:st.monthCost,req:1,min:0,hint:'Progi poduszki: 1×, 3× i 6× tej kwoty'},
-      {k:'avgSurplus',label:'Średnia nadwyżka do prognoz',type:'amount',suf:'zł/msc',value:st.avgSurplus,req:1,min:0}],
-      onSubmit(v){v.phase=+v.phase;Object.assign(st,v)}});
+      {k:'avgSurplus',label:'Średnia nadwyżka do prognoz',type:'amount',suf:'zł/msc',value:st.avgSurplus,req:1,min:0},
+      {k:'periodDay',label:'Okres rozliczeniowy zaczyna się dnia',type:'num',value:st.periodDay||1,req:1,min:1,max:28,hint:'Np. 10 — okres trwa od 10. do 9. następnego miesiąca. 1 oznacza zwykły miesiąc kalendarzowy.'}],
+      onSubmit(v){v.phase=+v.phase;Object.assign(st,v);U.ym=ymNow()}});
   },
   setCushion(){const c=S.goals.cushion;sheet({title:'Poduszka',fields:[{k:'cash',label:'Gotówka (żelazna rezerwa)',type:'amount',value:c.cash,req:1,min:0,half:1},{k:'account',label:'Konto oszczędnościowe',type:'amount',value:c.account,req:1,min:0,half:1}],onSubmit(v){Object.assign(c,v)}})},
   setJar(){const j=S.goals.jar;sheet({title:'Słoik',fields:[{k:'name',label:'Nazwa celu',value:j.name,req:1},
@@ -1978,6 +1994,7 @@ const CHG={
   revCat(d,el){if(RV&&RV.q[RV.i]){RV.q[RV.i].cat=el.value;expToLed(RV.q[RV.i]);save()}},
   editMode(d,el){S.settings.edit=el.checked;save(false);render()},
   planActive(d,el){for(const x of S.plans)x.active=x.id===d.id&&el.checked;done()},
+  ledYm(d,el){U.h.ym=el.value;U.h.max=200;render()},
   ledCat(d,el){const l=S.ledger.find(x=>x.id===d.id);if(!l)return;if(el.value){l.cat=el.value;l.inB=true}else l.inB=false;ledRefresh()},
   pay(d){togglePay(d.key,d.ym);done()},
   simopt(d,el){S.settings[d.k]=el.checked;done()},
@@ -1996,7 +2013,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.dataset.h){U.h.q=t.value;$('#hRows').innerHTML=ledRows(U.ym)}
+  if(t.dataset.h){U.h.q=t.value;U.h.max=200;$('#hRows').innerHTML=ledRows(U.ym)}
   else if(t.dataset.tx){U.tx.q=t.value;$('#txGrid').innerHTML=txGrid(U.ym)}
   else if(t.dataset.q){U.q[t.dataset.q]=t.value;const h=$('#qHint');if(h&&h.classList.contains('err')){h.classList.remove('err');h.textContent='Stuknij kategorię, żeby zapisać'}}
   else if(t.dataset.input==='simx'){S.settings.avgSurplus=+t.value;_sim=null;$('#simXv').textContent=zl(+t.value);$('#simOut').innerHTML=simOut();drawCharts();
@@ -2060,7 +2077,7 @@ function parseCSV(t){
 const csvNum=s=>{s=String(s??'').replace(/[\s ]/g,'');if(s==='')return NaN;if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');const n=Number(s);return isFinite(n)?n:NaN};
 const csvDate=s=>{s=String(s||'').trim();let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return`${m[1]}-${m[2]}-${m[3]}`;m=s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})/);return m?`${m[3]}-${pad(+m[2])}-${pad(+m[1])}`:''};
 const txKey=(amt,bal,desc,date)=>bal!=null&&!isNaN(bal)?`${amt.toFixed(2)}|${bal.toFixed(2)}|${String(desc).slice(0,6).toLowerCase()}`:`${date}|${amt.toFixed(2)}|${String(desc).toLowerCase()}`;
-function syncFixed(ym){const m=M(ym),s={};for(const e of S.expenses)if(e.fx&&e.date.slice(0,7)===ym&&item(e.fx))s[e.fx]=(s[e.fx]||0)+e.amount;for(const k in s)m.fixed[k]=r2(s[k])}
+function syncFixed(ym){const m=M(ym),s={};for(const e of S.expenses)if(e.fx&&perOf(e.date)===ym&&item(e.fx))s[e.fx]=(s[e.fx]||0)+e.amount;for(const k in s)m.fixed[k]=r2(s[k])}
 /* Wyciąg CSV z Revoluta (Type, Product, Started Date, Completed Date, Description, Amount, Fee, Currency, State, Balance). */
 function expToLed(e){
   const l=e&&e.lid&&S.ledger.find(z=>z.id===e.lid);if(!l)return;
@@ -2086,10 +2103,10 @@ function importRevolut(text,bank){
     if(have.has(k)){r.dup++;continue}
     const c=classify(desc),l={id:'l'+uid(),date,bank:bank||'Revolut',amount:r2(amt),title:desc,note:'',type:'zakup',cat:'',other:'',k,inB:false};
     if(c.skip){l.type=c.type||'wewn';l.other=c.other||'';r.internal++}
-    else if(c.debt){const d=debt(c.debt),ym=date.slice(0,7);l.type='dlug';l.other=d.name;if(amt<0&&d.balance>0&&!rataEv(d.id,ym)){addDebtEvent(d,r2(-amt),'rata',date,ym);r.debts++}}
+    else if(c.debt){const d=debt(c.debt),ym=perOf(date);l.type='dlug';l.other=d.name;if(amt<0&&d.balance>0&&!rataEv(d.id,ym)){addDebtEvent(d,r2(-amt),'rata',date,ym);r.debts++}}
     else if(c.cat===''){l.type=amt<0?'inwest':'wplyw';l.inB=amt<0;if(amt>0)r.income++}
     else if(amt>0&&c.unk){l.type='wplyw';r.income++}
-    else{l.type=amt>0?'zwrot':'zakup';l.cat=c.cat;l.inB=true;if(c.fx)l.fx=c.fx;l._b=c.b;r.added++;if(c.unk)r.unk++;r.yms.add(date.slice(0,7))}
+    else{l.type=amt>0?'zwrot':'zakup';l.cat=c.cat;l.inB=true;if(c.fx)l.fx=c.fx;l._b=c.b;r.added++;if(c.unk)r.unk++;r.yms.add(perOf(date))}
     S.ledger.push(l);have.add(k);fresh.push(l);r.rows++;
   }
   ledSyncAll(S);
@@ -2105,20 +2122,20 @@ function importSummary(r){
 }
 /* Raty z automatyczną płatnością odhaczają się same po terminie. */
 function autoPay(){
-  let ch=false;const now=ymNow(),td=+today().slice(8);
+  let ch=false;const now=ymNow(),td=today();
   for(const d of S.debts){
     if(!d.auto||!d.day||d.payment<=0)continue;
     for(let ym=d.autoFrom||now;ym<=now;ym=ymAdd(ym,1)){
-      if(d.balance<=0)break;const day=Math.min(d.day,daysIn(ym));if(ym===now&&td<day)break;if(rataEv(d.id,ym))continue;
-      addDebtEvent(d,Math.min(d.payment,r2(d.balance+interestOf(d)+(d.fees||0))),'rata',`${ym}-${pad(day)}`,ym).id=`auto-${d.id}-${ym}`;ch=true}
+      if(d.balance<=0)break;const due=perDate(ym,d.day);if(ym===now&&td<due)break;if(rataEv(d.id,ym))continue;
+      addDebtEvent(d,Math.min(d.payment,r2(d.balance+interestOf(d)+(d.fees||0))),'rata',due,ym).id=`auto-${d.id}-${ym}`;ch=true}
   }
   return ch;
 }
 function monthStats(ym){
   const inc=income(ym),b=budget(ym),raty=ratySum(ym);let n=raty,w=0,s=0;
   for(const c of b.cats){if(catB(c.id)==='n')n+=c.fixed+c.res;else w+=c.fixed+c.res}
-  for(const e of S.expenses)if(e.date.slice(0,7)===ym&&!e.fx){const k=txB(e);if(k==='n')n+=e.amount;else if(k==='w')w+=e.amount;else s+=e.amount}
-  s+=sum(S.debtEvents.filter(e=>e.kind==='nadplata'&&e.date.slice(0,7)===ym),e=>e.amount)+sum(S.goalEvents.filter(e=>e.amount>0&&e.date.slice(0,7)===ym),e=>e.amount);
+  for(const e of S.expenses)if(perOf(e.date)===ym&&!e.fx){const k=txB(e);if(k==='n')n+=e.amount;else if(k==='w')w+=e.amount;else s+=e.amount}
+  s+=sum(S.debtEvents.filter(e=>e.kind==='nadplata'&&perOf(e.date)===ym),e=>e.amount)+sum(S.goalEvents.filter(e=>e.amount>0&&perOf(e.date)===ym),e=>e.amount);
   return{income:inc.total,fixed:b.fixed+b.res+raty,n,w,s};
 }
 
@@ -2137,9 +2154,9 @@ function txTile(e){
     <span class="tb"><span>${esc(nm)}</span><small>${+e.date.slice(8)}.${e.date.slice(5,7)}</small></span></button>`;
 }
 function txList(ym){
-  const q=U.tx.q.trim().toLowerCase();let l=q?S.expenses.filter(e=>(e.note||'').toLowerCase().includes(q)||(cat(e.cat)?.name||'').toLowerCase().includes(q)):S.expenses.filter(e=>e.date.slice(0,7)===ym);
+  const q=U.tx.q.trim().toLowerCase();let l=q?S.expenses.filter(e=>(e.note||'').toLowerCase().includes(q)||(cat(e.cat)?.name||'').toLowerCase().includes(q)):S.expenses.filter(e=>perOf(e.date)===ym);
   if(U.tx.b)l=l.filter(e=>U.tx.b==='u'?e.src&&!e.rev:txB(e)===U.tx.b&&!(e.src&&!e.rev));
-  return l.sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+  return l.sort(U.tx.sort==='amt'?(a,b)=>b.amount-a.amount:(a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
 }
 function txGrid(ym){
   const l=txList(ym);
@@ -2149,7 +2166,7 @@ function vTxLista(ym){
   const n=revQueue().length,f=(k,l,c)=>`<button class="fchip" data-act="txF" data-b="${k}" aria-pressed="${U.tx.b===k}">${c?`<i class="dotc" style="background:${c}"></i>`:''}${l}</button>`;
   return`<div class="txbar"><label class="search">${ico('search',20)}<input id="txQ" data-tx="q" placeholder="Szukaj transakcji" autocomplete="off" aria-label="Szukaj transakcji" value="${esc(U.tx.q)}"></label>
     <button class="btn primary" data-act="review">Przegląd${n?` <i class="cnt">${n}</i>`:''}</button></div>
-  <div class="fchips">${f('','Wszystkie')}${f('n','Potrzeby','var(--bn)')}${f('w','Zachcianki','var(--bw)')}${f('s','Oszczędności','var(--bs)')}${f('u',`Do przeglądu${n?` (${n})`:''}`)}</div>
+  <div class="fchips">${f('','Wszystkie')}${f('n','Potrzeby','var(--bn)')}${f('w','Zachcianki','var(--bw)')}${f('s','Oszczędności','var(--bs)')}${f('u',`Do przeglądu${n?` (${n})`:''}`)}<button class="fchip" data-act="txSort" aria-pressed="${U.tx.sort==='amt'}">Od największych</button></div>
   <div class="tiles" id="txGrid">${txGrid(ym)}</div>
   <div class="note">Każda transakcja z wyciągu trafia do kategorii sama — według Twoich reguł i tego, czego nauczył przegląd. Kolor kafelka to koszyk: potrzeby, zachcianki, oszczędności; przerywana ramka czeka na przegląd.</div>
   <div class="btns"><button class="btn sm" data-act="import">Importuj wyciąg z Revoluta (CSV)</button><button class="btn sm ghost" data-act="rulesGo">Reguły</button></div>`;
@@ -2182,20 +2199,20 @@ function vTxSum(ym){
 function insights(){
   const out=[],now=ymNow(),td=today(),tdN=dayN(td),T=S.expenses.filter(e=>e.cat&&cat(e.cat)&&e.amount>0);
   const mons=[...Array(6)].map((_,i)=>ymAdd(now,i-6)),tot={},byM={};
-  for(const e of T){const ym=e.date.slice(0,7);(tot[e.cat]=tot[e.cat]||{})[ym]=(tot[e.cat][ym]||0)+e.amount;(byM[mkey(e.note)]=byM[mkey(e.note)]||[]).push(e)}
-  const dataMons=mons.filter(m=>T.some(e=>e.date.slice(0,7)===m)).length;
+  for(const e of T){const ym=perOf(e.date);(tot[e.cat]=tot[e.cat]||{})[ym]=(tot[e.cat][ym]||0)+e.amount;(byM[mkey(e.note)]=byM[mkey(e.note)]||[]).push(e)}
+  const dataMons=mons.filter(m=>T.some(e=>perOf(e.date)===m)).length;
   const med=a=>{a=[...a].sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):0};
   for(const c of budget(now).cats)if(c.limit>0&&c.left<-0.5)out.push({id:`lim:${c.id}:${now}`,tone:'bad',title:`${c.name}: limit przekroczony o ${zl(-c.left,0)}`,text:`W tym miesiącu ${zl(c.spent,0)} przy limicie ${zl(c.limit,0)}.`,rule:'wydatki kategorii w bieżącym miesiącu są wyższe niż jej limit w budżecie.'});
   for(const e of T){
-    if(tdN-dayN(e.date)>14||e.amount<150||!e.note)continue;
+    if(tdN-dayN(e.date)>14||tdN<dayN(e.date)||e.amount<150||!e.note)continue;
     const prev=byM[mkey(e.note)].filter(x=>x!==e&&x.date<=e.date).map(x=>x.amount);if(prev.length<3)continue;const m=med(prev);
     if(e.amount>=2.5*m)out.push({id:`unu:${e.id}`,tone:'warn',title:`Nietypowa kwota: ${zl(e.amount,0)} — ${e.note}`,text:`Zwykle płacisz tam ok. ${zl(m,0)}. Wszystko się zgadza?`,rule:`transakcja z ostatnich 14 dni jest co najmniej 2,5 × wyższa od mediany Twoich ${prev.length} wcześniejszych płatności u tego sprzedawcy.`});
   }
   const wk=[];
-  for(const c of S.categories){const l=T.filter(e=>e.cat===c.id),l7=sum(l.filter(e=>tdN-dayN(e.date)<7),e=>e.amount),p=sum(l.filter(e=>{const g=tdN-dayN(e.date);return g>=7&&g<35}),e=>e.amount)/4,d=l7-p;
+  for(const c of S.categories){const l=T.filter(e=>e.cat===c.id),l7=sum(l.filter(e=>{const g=tdN-dayN(e.date);return g>=0&&g<7}),e=>e.amount),p=sum(l.filter(e=>{const g=tdN-dayN(e.date);return g>=7&&g<35}),e=>e.amount)/4,d=l7-p;
     if(p>=40&&Math.abs(d)>=Math.max(40,.3*p))wk.push({c,d,l7,p})}
   wk.sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));
-  for(const x of wk.slice(0,2))out.push({id:`wk:${x.c.id}:${tdN-(tdN+3)%7}`,tone:x.d<0?'ok':'warn',title:`${x.c.name}: ${zl(Math.abs(x.d),0)} ${x.d<0?'mniej':'więcej'} niż zwykle w tygodniu`,text:`Ostatnie 7 dni: ${zl(x.l7,0)}. Typowy tydzień: ${zl(x.p,0)}.`,rule:'suma z ostatnich 7 dni różni się od średniej tygodniowej z poprzednich 4 tygodni o co najmniej 30% i 40 zł.'});
+  for(const x of wk.slice(0,2)){const top=T.filter(e=>{const g=tdN-dayN(e.date);return e.cat===x.c.id&&g>=0&&g<7}).sort((a,b)=>b.amount-a.amount)[0];out.push({id:`wk:${x.c.id}:${tdN-(tdN+3)%7}`,cat:x.c.id,tone:x.d<0?'ok':'warn',title:`${x.c.name}: ${zl(Math.abs(x.d),0)} ${x.d<0?'mniej':'więcej'} niż zwykle w tygodniu`,text:`Ostatnie 7 dni: ${zl(x.l7,0)}. Typowy tydzień: ${zl(x.p,0)}.${top?` Największy wpis: ${top.note||x.c.name} — ${zl(top.amount)} (${dLabel(top.date)}).`:''}`,rule:'suma z ostatnich 7 dni różni się od średniej tygodniowej z poprzednich 4 tygodni o co najmniej 30% i 40 zł.'})}
   if(dataMons>=4){
     const vol=[];
     for(const c of S.categories){const v=mons.map(m=>(tot[c.id]||{})[m]||0),mx=Math.max(...v),mn=Math.min(...v),avg=sum(v)/6;if(avg>=150&&mx-mn>=1.5*avg)vol.push({c,mx,mn,avg})}
@@ -2210,8 +2227,8 @@ function insights(){
     if(p.length>=9)out.push({id:`gap:${c.id}:${last}`,tone:'ok',title:`${c.name}: ${gap} dni bez wydatku`,text:`Wcześniej szło tu średnio ok. ${zl(sum(p,e=>e.amount)/90*7,0)} tygodniowo.`,rule:'kategoria miała co najmniej 9 transakcji w 90 dni, a od ostatniej minęło 14 dni lub więcej.'});
   }
   for(const k in byM){
-    const l=byM[k],ms=[...new Set(l.map(e=>e.date.slice(0,7)))].sort();if(ms.length<3||l.length>ms.length*1.5)continue;const lm=ms[ms.length-1];if(ymDiff(lm,now)>1||!ms.includes(ymAdd(lm,-1))||!ms.includes(ymAdd(lm,-2)))continue;
-    const mt=m=>sum(l.filter(e=>e.date.slice(0,7)===m),e=>e.amount),cur=mt(lm),m=med(ms.slice(0,-1).map(mt));
+    const l=byM[k],ms=[...new Set(l.map(e=>perOf(e.date)))].sort();if(ms.length<3||l.length>ms.length*1.5)continue;const lm=ms[ms.length-1];if(ymDiff(lm,now)>1||!ms.includes(ymAdd(lm,-1))||!ms.includes(ymAdd(lm,-2)))continue;
+    const mt=m=>sum(l.filter(e=>perOf(e.date)===m),e=>e.amount),cur=mt(lm),m=med(ms.slice(0,-1).map(mt));
     if(m>0&&Math.abs(cur-m)>=Math.max(10,.1*m))out.push({id:`rec:${k}:${lm}`,tone:cur>m?'warn':'ok',title:`${l[0].note}: ${zl(cur,0)} zamiast zwykłych ${zl(m,0)}`,text:`Opłata cykliczna ${cur>m?'wzrosła':'spadła'} o ${zl(Math.abs(cur-m),0)} (${ymLabel(lm)}).`,rule:'sprzedawca pojawia się w 3 kolejnych miesiącach (ok. raz w miesiącu), a ostatnia kwota różni się od mediany poprzednich o co najmniej 10% i 10 zł.'});
   }
   const ord={bad:0,warn:1,info:2,ok:3};
@@ -2220,7 +2237,7 @@ function insights(){
 function insCard(max){
   const all=insights(),l=max?all.slice(0,max):all;
   return`<section class="card"><div class="h"><span>Wnioski z Twoich liczb</span>${max&&all.length>max?`<button class="link" data-act="txSeg" data-s="wnioski">wszystkie (${all.length})</button>`:`<small>${all.length||''}</small>`}</div>
-    ${l.map(x=>`<div class="ins ${x.tone}"><i></i><div><b>${esc(x.title)}</b><p>${esc(x.text)}</p><small>Reguła: ${esc(x.rule)}</small>${x.vol?`<button class="link" style="margin-top:6px;font-size:13.5px" data-act="insVol" data-id="${x.vol}">Zobacz wykres</button>`:''}</div>
+    ${l.map(x=>`<div class="ins ${x.tone}"><i></i><div><b>${esc(x.title)}</b><p>${esc(x.text)}</p><small>Reguła: ${esc(x.rule)}</small>${x.vol?`<button class="link" style="margin-top:6px;font-size:13.5px" data-act="insVol" data-id="${x.vol}">Zobacz wykres</button>`:''}${x.cat?`<button class="link" style="margin-top:6px;font-size:13.5px" data-act="insTx" data-id="${x.cat}">Pokaż te wpisy</button>`:''}</div>
       <button class="ib" data-act="insX" data-id="${esc(x.id)}" aria-label="Ukryj ten wniosek">${ico('x',16)}</button></div>`).join('')||'<div class="empty">Na razie nic nie odbiega od normy. Wnioski pojawią się, gdy przybędzie transakcji — każdy wynika z jawnej reguły, a nie ze zgadywania.</div>'}</section>`;
 }
 function vTxWnioski(ym){
@@ -2242,27 +2259,29 @@ function vTransakcje(){
 
 const ledBanks=()=>[...new Set([...S.banks,...S.ledger.map(l=>l.bank)].filter(Boolean))];
 const LF=[['all','Wszystko'],['exp','Wydatki'],['inc','Wpływy'],['own','Własne konta'],['debt','Długi i oszczędności'],['q','Do wyjaśnienia']];
-const ledIn=(l,f)=>f==='all'||(f==='exp'&&LBUD.includes(l.type))||(f==='inc'&&l.type==='wplyw')||(f==='own'&&['wlasny','wewn','wplywwl'].includes(l.type))||(f==='debt'&&['dlug','inwest'].includes(l.type))||(f==='q'&&l.q);
+const ledIn=(l,f)=>f==='all'||(f==='exp'&&(LBUD.includes(l.type)||(l.type==='dlug'&&l.amount<0)))||(f==='inc'&&l.type==='wplyw')||(f==='own'&&['wlasny','wewn','wplywwl'].includes(l.type))||(f==='debt'&&['dlug','inwest'].includes(l.type))||(f==='q'&&l.q);
 function ledList(ym){
   const q=U.h.q.trim().toLowerCase(),f=U.h.f;
-  let l=q?S.ledger.filter(x=>[x.title,x.note,x.other,x.bank,cat(x.cat)?.name,LT[x.type]].some(v=>(v||'').toLowerCase().includes(q))):f==='q'?S.ledger:S.ledger.filter(x=>x.date.slice(0,7)===ym);
+  let l=q?S.ledger.filter(x=>[x.title,x.note,x.other,x.bank,cat(x.cat)?.name,LT[x.type]].some(v=>(v||'').toLowerCase().includes(q))):S.ledger;
+  if(U.h.ym)l=l.filter(x=>x.date.slice(0,7)===U.h.ym);
   l=l.filter(x=>ledIn(x,f)&&(!U.h.bank||x.bank===U.h.bank));
-  return l.sort((a,b)=>b.date.localeCompare(a.date)||(a.id<b.id?1:-1));
+  return l.sort(U.h.sort==='amt'?(a,b)=>Math.abs(b.amount)-Math.abs(a.amount):(a,b)=>b.date.localeCompare(a.date)||(a.id<b.id?1:-1));
 }
 function ledRows(ym){
-  const l=ledList(ym),MAX=300,inn=sum(l.filter(x=>x.amount>0),x=>x.amount),out=sum(l.filter(x=>x.amount<0),x=>x.amount),bud=sum(l.filter(x=>x.exp&&LBUD.includes(x.type)),x=>-x.amount);
+  const l=ledList(ym),MAX=U.h.max||200,inn=sum(l.filter(x=>x.amount>0),x=>x.amount),out=sum(l.filter(x=>x.amount<0),x=>x.amount),bud=sum(l.filter(x=>x.exp&&LBUD.includes(x.type)),x=>-x.amount);
   const todo=l.filter(x=>LBUD.includes(x.type)&&!x.inB&&cat(x.cat)).length;
   const opts=id=>`<option value="">— poza budżetem</option>${S.categories.map(c=>`<option value="${c.id}" ${c.id===id?'selected':''}>${esc(c.name)}</option>`).join('')}`;
   return`<div class="hsum">${l.length} ${plural(l.length,'operacja','operacje','operacji')} · wpływy <strong>${zl(inn)}</strong> · obciążenia <strong>${zl(-out)}</strong> · w budżecie <strong>${zl(bud)}</strong></div>
   ${todo?`<div class="banner" style="margin-bottom:10px"><div><b>${todo} ${plural(todo,'wydatek','wydatki','wydatków')} poza budżetem</b>Mają kategorię, ale nie liczą się jeszcze do budżetu — żeby nie zdublować tego, co wpisałaś ręcznie.</div><button class="btn primary sm" data-act="ledBulk">Zaksięguj wszystkie</button></div>`:''}
-  <section class="card" style="padding-top:8px;padding-bottom:8px">${l.slice(0,MAX).map(x=>{
+  <section class="card" style="padding-top:8px;padding-bottom:8px">${l.slice(0,MAX).map((x,i,arr)=>{
+    const mh=U.h.sort!=='amt'&&(!i||arr[i-1].date.slice(0,7)!==x.date.slice(0,7))?`<div class="day-h" style="text-transform:capitalize;padding-top:${i?16:8}px">${ymLabel(x.date.slice(0,7))}</div>`:'';
     const bud=LBUD.includes(x.type),c=cat(x.cat),cls=x.amount>0?'r-in':['wlasny','wewn','wplywwl'].includes(x.type)?'r-mv':'';
-    return`<div class="hrow ${cls} ${x.q?'q':''}"><button class="hmain" data-act="ledEdit" data-id="${x.id}">
+    return`${mh}<div class="hrow ${cls} ${x.q?'q':''}" ${mh?'style="border-top:0"':''}><button class="hmain" data-act="ledEdit" data-id="${x.id}">
       <span class="hd">${+x.date.slice(8)}<small>${MIES_S[+x.date.slice(5,7)-1]}</small></span>
       <span class="ht"><b>${esc(x.title||LT[x.type])}</b><small>${esc(x.bank||'—')} · ${LT[x.type]||'?'}${x.other?' → '+esc(x.other):''}</small>${x.note?`<small class="hn">„${esc(x.note)}”</small>`:''}</span></button>
       <span class="hc">${bud?`<select data-change="ledCat" data-id="${x.id}" aria-label="Kategoria: ${esc(x.title)}">${opts(x.inB?x.cat:'')}</select>`:''}</span>
       <span class="ha num">${x.amount>0?'+':''}${zl(x.amount)}<small>${bud?(x.inB&&c?esc(c.name):'poza budżetem'):x.q?'do wyjaśnienia':''}</small></span></div>`}).join('')||`<div class="empty" style="padding:14px 0">${S.ledger.length?'Brak operacji dla tego widoku.':'Historia jest pusta. Zaimportuj wyciąg CSV z banku albo dodaj operację ręcznie.'}</div>`}
-  ${l.length>MAX?`<div class="empty" style="padding:12px 0">Pokazuję ${MAX} z ${l.length}. Zawęź wyszukiwanie lub filtr.</div>`:''}</section>`;
+  ${l.length>MAX?`<div class="btns" style="margin:8px 0 10px"><button class="btn sm" data-act="ledMore">Pokaż kolejne (${Math.min(200,l.length-MAX)} z ${l.length-MAX})</button></div>`:''}</section>`;
 }
 function vHistoria(){
   const ym=U.ym,banks=ledBanks(),seg=`<div class="seg wide">${[['ops','Operacje'],['plany',`Plany wydatków${S.plans.length?` (${S.plans.length})`:''}`]].map(([k,l])=>`<button data-act="hSeg" data-s="${k}" aria-pressed="${U.h.seg===k}">${l}</button>`).join('')}</div>`;
@@ -2270,6 +2289,8 @@ function vHistoria(){
   return`${seg}<div class="txbar"><label class="search">${ico('search',20)}<input id="hQ" data-h="q" placeholder="Szukaj: tytuł, notatka, bank, kategoria" autocomplete="off" aria-label="Szukaj w historii" value="${esc(U.h.q)}"></label>
     <button class="btn primary" data-act="ledAdd" aria-label="Dodaj operację">${ico('plus',20)}</button></div>
   <div class="fchips">${LF.map(([k,l])=>`<button class="fchip" data-act="ledF" data-f="${k}" aria-pressed="${U.h.f===k}">${l}${k==='q'&&S.ledger.some(x=>x.q)?` (${S.ledger.filter(x=>x.q).length})`:''}</button>`).join('')}</div>
+  <div class="fchips"><select class="fchip" data-change="ledYm" aria-label="Miesiąc"><option value="">Wszystkie miesiące</option>${[...new Set(S.ledger.map(x=>x.date.slice(0,7)))].sort().reverse().map(m=>`<option value="${m}" ${U.h.ym===m?'selected':''}>${ymLabel(m)}</option>`).join('')}</select>
+    <button class="fchip" data-act="ledSort" aria-pressed="${U.h.sort==='amt'}">Od największych kwot</button></div>
   ${banks.length>1?`<div class="fchips"><button class="fchip" data-act="ledBank" data-b="" aria-pressed="${!U.h.bank}">Wszystkie banki</button>${banks.map(b=>`<button class="fchip" data-act="ledBank" data-b="${esc(b)}" aria-pressed="${U.h.bank===b}">${esc(b)}</button>`).join('')}</div>`:''}
   <div id="hRows">${ledRows(ym)}</div>
   <div class="note">Historia pokazuje każdą operację z banku: zakupy, przelewy na własne konta, przeniesienia, raty i wpływy. Stuknij wiersz, żeby zmienić, skąd, dokąd i po co poszły pieniądze, kategorię, kwotę albo plan wydatku. Do budżetu liczą się tylko wydatki z wybraną kategorią.</div>

@@ -69,6 +69,15 @@ r=await page.evaluate(()=>{
   U.tab='dlugi';render();
   return sumOk&&add&&S.goals.cushion.cash===123&&!!S.checked['goals.cushion.cash']&&edPaths().length>5&&!!document.querySelector('.editbar')&&!!document.querySelector('.ed')});
 ok(r,'formularz „skąd–dokąd–po co”, plan wydatku z sumą i tryb edycji kwot');
+r=await page.evaluate(()=>{
+  S.settings.periodDay=10;const a=perOf('2026-12-05')==='2026-11'&&perOf('2026-12-10')==='2026-12'&&perStart('2026-11')==='2026-11-10'&&perEnd('2026-11')==='2026-12-09'&&perDays('2026-11')===30&&perDate('2026-11',5)==='2026-12-05'&&perDate('2026-11',20)==='2026-11-20';
+  S.expenses.push({id:'pe1',ts:1,date:'2026-12-05',amount:7,cat:S.categories[0].id,note:'okres',rev:true,b:'n'});
+  const b=budget('2026-11').cats[0].manual>=7&&!monthExpenses('2026-12').some(e=>e.id==='pe1');
+  const ps=payments('2026-11'),c=ps.every((p,i)=>!i||!p.date||!ps[i-1].date||ps[i-1].date<=p.date);
+  for(const t of Object.keys(VIEWS)){U.tab=t;U.ym='2026-11';render()}
+  const lab=perLabel('2026-11')==='10 lis – 9 gru';S.settings.periodDay=1;U.ym=ymNow();render();
+  return a&&b&&c&&lab&&perOf('2026-12-05')==='2026-12'});
+ok(r,'okres rozliczeniowy od 10.: daty trafiają do właściwego okresu, płatności po kolei');
 await page.evaluate(()=>{localStorage.clear();location.hash='start'});await page.reload();
 ok(/pierwsze kroki/i.test(await page.innerText('#view')),'pusta aplikacja startuje');
 ok(!errs.length,'konsola bez błędów'+(errs.length?': '+errs.join(' | '):''));

@@ -43,6 +43,10 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 - Tryb edycji (`settings.edit`): `ed(ścieżka, etykieta, html)` robi z kwoty przycisk; `S.checked[ścieżka]` to data sprawdzenia, `S.notes[ścieżka]` to uwaga użytkowniczki („co się zmieni i kiedy”). Ścieżki mają składnię `syncPath`, więc uwagi z „Kopiuj uwagi dla Claude” przekładają się wprost na operacje `set` w paczce.
 - `migrate()` usuwa niepełne elementy `ledger`, `debts`, `items`, `plans` (bez nazwy/daty/kwoty). Dzięki temu `set` na `lista[id]` z częściową wartością jest bezpieczny, gdy elementu już nie ma. Paczkę wymagającą nowych pól zaczynaj od operacji na nowej liście (np. `upsert` na `plans`) — starsza wersja aplikacji odrzuci ją wtedy w całości i ponowi po aktualizacji.
 
+## Okres rozliczeniowy
+
+`settings.periodDay` (1–28) to dzień, w którym zaczyna się okres budżetowy. Klucz `RRRR-MM` w całej aplikacji (`months`, `ym` w zdarzeniach, `U.ym`, `ymNow()`) oznacza okres nazwany od miesiąca, w którym się zaczyna — przy `periodDay=10` „2026-11” to 10.11–9.12. Datę do okresu przypisuje `perOf(data)`; granice dają `perStart`/`perEnd`, datę płatności z dnia miesiąca `perDate(okres, dzień)`. Nie używaj `data.slice(0,7)` do budżetu. Kalendarzowo liczą się tylko nagłówki miesięcy w Historii i cykle karty kredytowej.
+
 ## Karta kredytowa
 
 Tryb „płacę kartą i co miesiąc spłacam cały wyciąg” (`S.card`, `S.cardPays`).
