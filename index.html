@@ -2827,7 +2827,7 @@ function ledForm(l){
 function composer(l,st){
   const banks=ledBanks(),n=!l,fix=S.items.filter(i=>i.type==='fix'),MOVE=['wlasny','wewn','dlug','inwest'];
   const loose=S.debts.filter(d=>!S.accounts.some(a=>a.debt===d.id)); /* karty i kredyty, które nie mają jeszcze konta na liście */
-  const v=st||(l?{kind:l.amount>0?'wpl':MOVE.includes(l.type)?'prz':'wyd',amount:fmtIn(Math.abs(l.amount)),bank:l.bank||'',who:l.amount>0||MOVE.includes(l.type)?(l.debt&&debt(l.debt)&&!accByName(l.other)?'d:'+l.debt:(l.other||'')):(l.title||''),note:l.note||'',cat:l.inB===false&&!l.fx?'':(l.cat||''),fx:l.fx||'',plan:l.plan||'',inc:l.incCat||'',imp:!!l.imp,date:l.date}
+  const v=st||(l?{kind:l.amount>0?'wpl':MOVE.includes(l.type)?'prz':'wyd',amount:fmtIn(Math.abs(l.amount)),bank:l.bank||'',who:l.amount>0||MOVE.includes(l.type)?(l.amount<0&&l.debt&&debt(l.debt)&&!accByName(l.other)?(S.accounts.find(a=>a.debt===l.debt)||{}).name||'d:'+l.debt:(l.other||'')):(l.title||''),note:l.note||'',cat:l.inB===false&&!l.fx?'':(l.cat||''),fx:l.fx||'',plan:l.plan||'',inc:l.incCat||'',imp:!!l.imp,date:l.date}
     :{kind:'wyd',amount:'',bank:U.h.bank||S.settings.lastBank||banks[0]||'',who:'',note:'',cat:'',fx:'',plan:U.h.plan||'',inc:'',date:U.ym===ymNow()?today():perStart(U.ym)});
   if(v.planOn==null)v.planOn=!!v.plan;
   const K={wyd:['z','u','sprzedawca lub odbiorca'],prz:['z','do','konto docelowe'],wpl:['na','od','od kogo']}[v.kind];
@@ -2889,18 +2889,24 @@ function composer(l,st){
     accEnsure(bank);S.settings.lastBank=bank;
     let catId=x.cat==='+'?'':x.cat||'';if(x.catNew!=null){const nm=x.catNew.trim();catId='';if(nm){const c=S.categories.find(c=>c.name.toLowerCase()===nm.toLowerCase())||(S.categories.push({id:uid(),name:nm,b:'w'}),S.categories[S.categories.length-1]);catId=c.id}}
     let inc=x.inc==='+'?'':x.inc||'';if(x.incNew!=null){const nm=x.incNew.trim();inc='';if(nm){if(!S.incomeCats.includes(nm))S.incomeCats.push(nm);inc=nm}}
-    const o={date:x.date,bank,note:x.note.trim(),plan:x.planOn&&x.plan&&x.plan!=='+'?x.plan:'',q:false,ver:today()},dest=accByName(who);
+    const o={date:x.date,bank,note:x.note.trim(),plan:x.planOn&&x.plan&&x.plan!=='+'?x.plan:'',q:false,ver:today()},dest=accByName(who),was=l?{a:l.amount,d:l.date}:null;let same=false;
     if(!debtId&&x.kind==='prz'&&dest&&dest.debt&&debt(dest.debt))debtId=dest.debt;
     if(x.kind==='wyd'){const it=item(x.fx);if(it&&!catId)catId=it.cat;
       Object.assign(o,{amount:r2(-amt),title:who,type:l&&LBUD.includes(l.type)&&l.amount<0?l.type:'zakup',cat:catId||(l&&!x.catNew&&x.cat===''?'':'')||'',inB:!!(catId||it)});if(it)o.fx=it.id}
     else if(x.kind==='prz'){
       /* Konto docelowe z podpiętą kartą lub kredytem (albo sam dług z listy) = spłata: dług zmniejsza się o kwotę przelewu. */
-      const keep=l&&MOVE.includes(l.type)&&l.type!=='dlug',t=debtId?'dlug':keep?l.type:dest&&dest.kind==='inwestycja'?'inwest':dest?(bank.split(' ')[0]===who.split(' ')[0]?'wewn':'wlasny'):'przelew';
-      Object.assign(o,{amount:r2(-amt),other:who,title:l&&MOVE.includes(l.type)&&l.other===who?l.title:`Przelew na ${who}`,type:t,cat:'',inB:t==='inwest'})}
+      /* Gdy cel istniejącej operacji się nie zmienia, zostaje jej rodzaj i nie powstaje nowe zdarzenie długu —
+         samo „Zweryfikowałam” przy dawnej spłacie nie może drugi raz zmniejszyć salda. */
+      const pd=l&&l.debt||'';same=!!l&&l.amount<0&&MOVE.includes(l.type)&&(who===(l.other||'')||(!!pd&&pd===debtId));
+      const t=same?l.type:debtId?'dlug':dest&&dest.kind==='inwestycja'?'inwest':dest?(bank.split(' ')[0]===who.split(' ')[0]?'wewn':'wlasny'):'przelew';
+      Object.assign(o,{amount:r2(-amt),other:same?(l.other||who):who,title:same?l.title:`Przelew na ${who}`,type:t,cat:'',inB:t==='inwest'})}
     else Object.assign(o,{amount:r2(amt),other:who,title:l&&l.amount>0?l.title:`Wpływ od ${who}`,type:l&&l.amount>0?l.type:ownBank(who)?'wplywwl':'wplyw',cat:l&&l.amount>0?l.cat||'':'',inB:l&&l.amount>0?!!l.inB:false,plan:'',incCat:inc});
     let row=l;if(l){if(x.kind==='wyd'&&!o.fx)delete l.fx;Object.assign(l,o)}else{row=Object.assign({id:'l'+uid()},o);S.ledger.push(row)}
     if(x.kind==='wyd'&&x.imp)row.imp=true;else delete row.imp;
-    if(debtId)ledSetDebt(row,debtId,row.dkind||'nadplata');else if(row.debt||row.dev)ledSetDebt(row,'');
+    if(x.kind==='prz'&&debtId){
+      if(!same)ledSetDebt(row,debtId,row.dkind||'nadplata');
+      else{if(!row.debt&&row.type==='dlug')row.debt=debtId;if(row.dev&&(was.a!==row.amount||was.d!==row.date))ledSetDebt(row,row.debt,row.dkind||'nadplata')}
+    }else if(!same&&(row.debt||row.dev))ledSetDebt(row,'');
     ledSyncAll(S);dlg.close();save();render();
     if(more)ledForm(row);
     return row;

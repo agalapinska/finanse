@@ -92,6 +92,8 @@ r=await page.evaluate(()=>{
   const d=S.debts[0],b0=d.balance;S.accounts.push({id:'a-test',name:'Karta testowa',kind:'karta kredytowa',debt:d.id,rules:[{id:'r',name:'transakcje',value:3}]});
   composer(null,{kind:'prz',amount:'50',bank:'Revolut',who:'Karta testowa',note:'spłata',cat:'',fx:'',plan:'',inc:'',date:today()});document.querySelector('#sheet form').requestSubmit();
   res.debt=S.ledger.at(-1).type==='dlug'&&d.balance===r2(b0-50);
+  const hl={id:'histD',date:today(),bank:'Revolut',amount:-40,title:'Dawna spłata',note:'',type:'dlug',cat:'',other:'Karta testowa',inB:false},b1=d.balance,ne=S.debtEvents.length;S.ledger.push(hl);
+  composer(hl);document.querySelector('#sheet form').requestSubmit();res.hist=hl.type==='dlug'&&hl.title==='Dawna spłata'&&hl.debt===d.id&&!hl.dev&&d.balance===b1&&S.debtEvents.length===ne;
   composer(null,{kind:'wpl',amount:'70',bank:'Revolut',who:'Ktoś',note:'',cat:'',fx:'',plan:'',inc:'',incNew:'Najem',date:today()});document.querySelector('#sheet form').requestSubmit();
   res.inc=S.incomeCats.includes('Najem')&&S.ledger.at(-1).incCat==='Najem';
   S.needs.push({id:'n1',group:'Chemia',name:'Płyn',unit:'ml',lead:5,buys:[{id:'b1',date:'2026-01-01',qty:1000,price:20,end:'2026-01-31'},{id:'b2',date:iso(new Date(Date.now()-28*864e5)),qty:1000,price:20,end:''}]});
