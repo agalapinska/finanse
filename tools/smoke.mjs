@@ -157,6 +157,11 @@ r=await page.evaluate(()=>{
   {const ym=ymNow(),ii=S.settings.incomes[0],mm=M(ym),pl=ii.amount,t0=income(ym).total,r0=income(ym).rows.find(r=>r.id===ii.id).amount;ii.fv={tax:10,zus:100};mm.fv={[ii.id]:pl+3000};
     const n1=r2((pl+3000)*0.9-100),i1=income(ym);res.fv=i1.rows.find(r=>r.id===ii.id).amount===Math.min(n1,pl)&&r2(i1.total-t0)===r2(n1-r0)&&(n1>pl?i1.auto.length===1&&r2(i1.auto[0].amount)===r2(n1-pl):true)&&r2(surplusInfo(ym).extra)===r2(i1.extra);
     mm.fv[ii.id]=pl/2;const i2=income(ym);res.fvLow=i2.auto.length===0&&i2.rows.find(r=>r.id===ii.id).amount===r2(pl/2*0.9-100);delete mm.fv;delete ii.fv}
+  {const ac=S.accounts.find(x=>x.name==='Konto testowe');ac.bal={date:today(),amount:300,at:Date.now()-1000};S.settings.mainAcc=ac.name;U.tab='start';U.ym=ymNow();render();const hasBtn=!!document.querySelector('.gauge .g-add');
+    ACT.heroAdd();const f=document.querySelector('#sheet form');f.elements.amount.value='41,37';f.elements.note.value='Piekarnia';f.requestSubmit();const mr=S.ledger.at(-1);
+    res.quick=hasBtn&&mr.man===true&&mr.bank===ac.name&&accBal(ac)===258.63&&S.expenses.some(e=>e.lid===mr.id);
+    S.ledger.push({id:'stmtQ',date:today(),bank:ac.name,amount:-41.37,title:'PIEKARNIA SP',note:'',type:'zakup',cat:'',other:'',inB:false});const du=dupAuto();
+    res.quickMerge=!!du&&!S.ledger.includes(mr)&&S.ledger.find(l=>l.id==='stmtQ').cat===mr.cat&&S.ledger.find(l=>l.id==='stmtQ').inB===true&&S.dupLog.some(x=>x.row&&x.row.id===mr.id)}
   U.tab='transakcje';U.tx.seg='wnioski';render();res.impCard=document.querySelector('#view').innerHTML.includes('data-chart="imp"');
   U.tab='start';render();return res});
 ok(Object.values(r).every(Boolean),'inwestycje (pozycja, pula, rozdzielenie, wycena, widget w Celach), duplikaty, rata z Historii zamiast odhaczenia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));

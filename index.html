@@ -594,7 +594,7 @@ dialog{border-radius:30px 30px 0 0;box-shadow:inset 0 0 0 1px color-mix(in srgb,
 .gauge.warn{--gc:var(--warn-fill)}.gauge.bad{--gc:var(--danger-fill)}
 .gauge::before{content:"";position:absolute;inset:14% 10% -6%;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--gc) 26%,transparent),transparent)}
 .gauge svg{position:relative;display:block;width:100%;height:auto;overflow:visible}
-.gauge path{fill:none;stroke-width:15;stroke-linecap:round}
+.gauge>svg path{fill:none;stroke-width:15;stroke-linecap:round}
 .g-t{stroke:color-mix(in srgb,var(--text) 10%,transparent)}
 .g-f{stroke:var(--gc);filter:drop-shadow(0 0 7px color-mix(in srgb,var(--gc) 55%,transparent))}
 .g-m{fill:var(--text);stroke:var(--surface);stroke-width:3}
@@ -665,7 +665,7 @@ dialog footer .primary{flex:1.5 1 0}
 .calc .cl.bad .v{color:var(--danger)}
 .calc .d{display:block;font-size:11.5px;font-weight:600}
 .steps{margin:10px 0 0;padding-left:20px;display:grid;gap:6px;font-size:14px;color:var(--text-2)}
-.gauge.cats path{stroke-linecap:butt;stroke-width:17}
+.gauge.cats>svg path{stroke-linecap:butt;stroke-width:17}
 .gauge.cats .g-f{filter:none}
 .gauge.cats::before{--gc:var(--accent)}
 .hero .h .link{margin-left:auto}
@@ -693,6 +693,8 @@ dialog footer .primary{flex:1.5 1 0}
 .ins.new>i{box-shadow:0 0 0 4px color-mix(in srgb,var(--text) 9%,transparent),0 0 12px currentColor}
 .ins.read{opacity:.6}.ins.read>i{background:none!important;box-shadow:inset 0 0 0 2px var(--muted)}
 .ins.read .ins-go{color:var(--muted)}
+.gauge .g-add{position:absolute;left:50%;bottom:2px;transform:translateX(-50%);min-height:38px;padding:0 16px 0 12px;gap:4px;font-size:14px}
+.gauge .g-add:active{transform:translateX(-50%) scale(.97)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -1468,7 +1470,7 @@ function phaseBanner(){
    Zaplanowane, ale niezapłacone pozycje trafiają do `pending` — nie zmniejszają wyniku, pokazujemy je osobno jako „po zapłaceniu zostanie”.
    Budżet zmienny wchodzi w całości (limit albo faktyczne wydatki, jeśli wyższe), rezerwy jako odkładane co okres. */
 /* Stan konta: a.bal={date,amount} podany przez użytkowniczkę + operacje z Historii po tej dacie. */
-function accBal(a){return a&&a.bal?r2((+a.bal.amount||0)+sum(S.ledger.filter(l=>l.bank===a.name&&l.date>a.bal.date),l=>l.amount)):null}
+function accBal(a){return a&&a.bal?r2((+a.bal.amount||0)+sum(S.ledger.filter(l=>l.bank===a.name&&(l.date>a.bal.date||(l.date===a.bal.date&&(l.at||0)>(a.bal.at||0)))),l=>l.amount)):null}
 const mainAcc=()=>S.accounts.find(a=>a.name===S.settings.mainAcc&&a.bal)||S.accounts.find(a=>a.bal)||null;
 /* Średnie wydatki zmienne kategorii z 3 ostatnich pełnych okresów — liczone dopiero, gdy są 3 okresy od startu rzetelnych danych (settings.estFrom). */
 function catAvg(id){
@@ -1481,7 +1483,7 @@ function gaugeCats(parts,mark,center){
   const arc=(s,e)=>{const[x1,y1]=pt(s),[x2,y2]=pt(e);return`M${x1} ${y1}A${R} ${R} 0 ${e-s>180?1:0} 1 ${x2} ${y2}`};let o='',a=a0;
   for(const x of parts){const ang=free*x.w/tot,f=clamp(x.spent/x.w,0,1);o+=`<path class="g-t" d="${arc(a,a+ang)}"/>`;if(f>0.01)o+=`<path class="g-f" style="stroke:${x.color}" d="${arc(a,a+ang*f)}"><title>${esc(x.name)}: ${zl(x.spent,0)} z ${zl(x.limit,0)}</title></path>`;a+=ang+gap}
   if(mark!=null){const[x,y]=pt(a0+clamp(mark,0,1)*span);o+=`<circle class="g-m" cx="${x}" cy="${y}" r="5"><title>Dzisiejszy dzień okresu</title></circle>`}
-  return`<div class="gauge cats"><svg viewBox="0 0 220 164" role="img" aria-label="Wydatki zmienne w podziale na kategorie">${o}</svg><div class="g-c">${center}</div></div>`;
+  return`<div class="gauge cats"><svg viewBox="0 0 220 164" role="img" aria-label="Wydatki zmienne w podziale na kategorie">${o}</svg><div class="g-c">${center}</div><button class="btn primary sm g-add" data-act="heroAdd">${ico('plus',18)}Wydatek</button></div>`;
 }
 function periodCalc(b,ym){
   const inc=income(ym),inYM=e=>perOf(e.date)===ym,ps=payments(ym).filter(p=>p.key.startsWith('d:'));
@@ -2474,8 +2476,8 @@ const ACT={
   },
   dupRestore(d){
     const x=S.dupLog.find(z=>z.id===d.id);if(!x)return;const l=S.ledger.find(z=>z.id===x.l);
-    if(l){for(const k of['cat','note','plan'])l[k]=x.was[k];if(!x.was.imp)delete l.imp;if(!x.was.once)delete l.once;S.dismissed[`dup:${x.e.id}:${l.id}`]=1}
-    S.expenses.push(x.e);S.dupLog=S.dupLog.filter(z=>z!==x);ledSyncAll(S);$('#sheet').close();done();toast('Przywrócono ręczny wpis — to dwa osobne wydatki');
+    if(l){for(const k of['cat','note','plan'])l[k]=x.was[k];if(!x.was.imp)delete l.imp;if(!x.was.once)delete l.once;if(x.row&&x.was.inB!=null)l.inB=x.was.inB;S.dismissed[`dup:${x.e.id}:${l.id}`]=1}
+    if(x.row)S.ledger.push(x.row);else S.expenses.push(x.e);S.dupLog=S.dupLog.filter(z=>z!==x);ledSyncAll(S);$('#sheet').close();done();toast('Przywrócono ręczny wpis — to dwa osobne wydatki');
   },
   splitClear(d){const l=S.ledger.find(x=>x.id===d.id);if(!l)return;const was=l.split;delete l.split;ledSyncAll(S);$('#sheet').close();done();toast('Podział usunięty — operacja liczy się w jednej kategorii',{label:'Cofnij',fn(){l.split=was;ledSyncAll(S);done()}})},
   balEdit(){
@@ -2483,7 +2485,22 @@ const ACT={
     sheet({title:'Stan konta do wydatków',desc:'Wpisz saldo z aplikacji banku. Licznik na Starcie pokaże tę kwotę i sam odejmie operacje, które dojdą w Historii po tej dacie.',fields:[
       {k:'acc',label:'Konto',type:'select',opts:accs.map(a=>[a.name,a.name]),value:cur?.name},
       {k:'amount',label:'Saldo',type:'amount',value:cur&&cur.bal?accBal(cur):'',req:1,auto:1,half:1},{k:'date',label:'Stan na dzień',type:'date',value:today(),req:1,half:1}],
-      onSubmit(v){const a=S.accounts.find(x=>x.name===v.acc);if(!a)return false;a.bal={date:v.date,amount:v.amount};S.settings.mainAcc=a.name}});
+      onSubmit(v){const a=S.accounts.find(x=>x.name===v.acc);if(!a)return false;a.bal={date:v.date,amount:v.amount,at:Date.now()};S.settings.mainAcc=a.name}});
+  },
+  /* Szybki wydatek z licznika: od razu operacja w Historii na koncie do wydatków (man:true = wpisana ręcznie, czeka na wyciąg), więc stan konta spada od ręki. */
+  heroAdd(){
+    const a=mainAcc(),banks=ledBanks();
+    sheet({title:'Szybki wydatek',submit:'Dodaj',fields:[
+      {k:'amount',label:'Kwota',type:'amount',req:1,min:0.01,auto:1},
+      {k:'cat',label:'Kategoria',type:'select',opts:catOpts(),value:cat(S.settings.lastCat)?S.settings.lastCat:S.categories[0]?.id,half:1},
+      {k:'date',label:'Data',type:'date',value:today(),req:1,half:1},
+      {k:'note',label:'Co to było',ph:'sklep albo opis — opcjonalnie'},
+      ...(banks.length?[{k:'bank',label:'Z konta',type:'select',opts:banks.map(b=>[b,b]),value:a?a.name:(S.settings.lastBank||banks[0])}]:[])],
+      onSubmit(v){
+        if(v.amount>=BIG){toast('To bardzo duża kwota — dodaj ją w Historii');return false}
+        S.ledger.push({id:'l'+uid(),date:v.date,bank:v.bank||'',amount:r2(-v.amount),title:v.note||cat(v.cat)?.name||'Wydatek',note:'',type:'zakup',cat:v.cat,other:'',inB:true,man:true,at:Date.now(),ver:today()});
+        S.settings.lastCat=v.cat;ledSyncAll(S);setTimeout(()=>{const m=mainAcc();toast(`Zapisano ${zl(v.amount)}${m?` · na koncie zostało ${zl(accBal(m))}`:''}`)},60);
+      }});
   },
   dupNo(d){S.dismissed[`dup:${d.e}:${d.l}`]=1;done()},
   fixInfo(d){
@@ -2951,7 +2968,7 @@ function ledRows(ym){
     const bud=LBUD.includes(x.type),c=cat(x.cat),cls=x.amount>0?'r-in':['wlasny','wewn','wplywwl'].includes(x.type)?'r-mv':'';
     return`${mh}<div class="hrow ${cls} ${x.q?'q':''} ${x.imp?'imp':''} ${isPen(x)?'pen':''}" ${mh?'style="border-top:0"':''}><button class="hmain" data-act="ledEdit" data-id="${x.id}">
       <span class="hd">${+x.date.slice(8)}<small>${MIES_S[+x.date.slice(5,7)-1]}</small></span>
-      <span class="ht"><b>${esc(x.title||LT[x.type])}</b><small>${esc(x.bank||'—')} · ${isPen(x)?'Odsetki karne':LT[x.type]||'?'}${x.other?' → '+esc(x.other):''}${x.incCat?' · '+esc(x.incCat):''}${x.fx&&item(x.fx)?' · opłata stała: '+esc(item(x.fx).name):''}${x.rec?` · co ${x.rec.days} dni`:''}${x.paid?' · zapłacono: '+esc(x.paid):''}${x.ins?(x.ins.done?' · ubezp.: odzyskano '+zl(+x.ins.back||0):' · ubezp.: czeka na zwrot'):''}</small>${x.note?`<small class="hn">„${esc(x.note)}”</small>`:''}</span></button>
+      <span class="ht"><b>${esc(x.title||LT[x.type])}</b><small>${esc(x.bank||'—')} · ${isPen(x)?'Odsetki karne':LT[x.type]||'?'}${x.other?' → '+esc(x.other):''}${x.incCat?' · '+esc(x.incCat):''}${x.fx&&item(x.fx)?' · opłata stała: '+esc(item(x.fx).name):''}${x.rec?` · co ${x.rec.days} dni`:''}${x.paid?' · zapłacono: '+esc(x.paid):''}${x.man?' · wpisane ręcznie':''}${x.ins?(x.ins.done?' · ubezp.: odzyskano '+zl(+x.ins.back||0):' · ubezp.: czeka na zwrot'):''}</small>${x.note?`<small class="hn">„${esc(x.note)}”</small>`:''}</span></button>
       <span class="hc">${bud&&x.split&&x.split.length?`<small>podział na ${x.split.length} ${plural(x.split.length,"kategorię","kategorie","kategorii")}</small>`:bud?`<select data-change="ledCat" data-id="${x.id}" aria-label="Kategoria: ${esc(x.title)}">${opts(x.inB?x.cat:'')}</select>`:''}</span>
       <span class="ha num">${x.amount>0?'+':''}${zl(x.amount)}<small>${x.q?'do weryfikacji':x.inB&&x.split&&x.split.length?x.split.map(q=>esc(cat(q.cat)?.name||'?')).filter((v,i,a)=>a.indexOf(v)===i).slice(0,2).join(', ')+(x.split.length>2?'…':''):x.once&&x.inB?'jednorazowe'+(c?' · '+esc(c.name):''):x.imp?'impuls'+(x.inB&&c?' · '+esc(c.name):''):bud?(x.inB&&c?esc(c.name):'poza budżetem'):''}</small></span></div>`}).join('')||`<div class="empty" style="padding:14px 0">${S.ledger.length?'Brak operacji dla tego widoku.':'Historia jest pusta. Zaimportuj wyciąg CSV z banku albo dodaj operację ręcznie.'}</div>`}
   ${l.length>MAX?`<div class="btns" style="margin:8px 0 10px"><button class="btn sm" data-act="ledMore">Pokaż kolejne (${Math.min(200,l.length-MAX)} z ${l.length-MAX})</button></div>`:''}</section>`;
@@ -3226,7 +3243,7 @@ function chatDoc(){
     '## Plany wydatków','',tbl(['id','nazwa','od','do','suma'],S.plans.map(p=>[p.id,p.name,p.from||'',p.to||'',n2(planSum(p.id))])),
     '## Potrzeby (zużycie produktów)','',tbl(['id','grupa','produkt','w użyciu od','starcza średnio (dni)','przewidywany koniec'],S.needs.map(n=>{const s=needStat(n);return[n.id,n.group||'',n.name,s.open?s.open.date:'',s.avgDays?Math.round(s.avgDays):'',s.endEst||'']})),
     `Impulsy w bieżącym okresie: ${n2(sum(impOf(now),e=>e.amount))}; poza obiegiem (gotówka, vouchery) — dochód ${n2(sum(S.off.filter(o=>o.kind==='in'),o=>o.amount))}, wydatki ${n2(sum(S.off.filter(o=>o.kind==='out'),o=>o.amount))}.`,'');
-  const ops=ym=>tbl(['id','data','konto','kwota','tytuł','rodzaj','kategoria','w budżecie','znaczniki','notatka'],S.ledger.filter(l=>perOf(l.date)===ym).sort((a,z)=>a.date.localeCompare(z.date)||(a.id<z.id?-1:1)).map(l=>[l.id,l.date,l.bank,n2(l.amount),l.title,l.type,l.cat||'',l.inB?'tak':'nie',[l.fx?'fx:'+l.fx:'',l.plan?'plan:'+l.plan:'',l.debt?'dług:'+l.debt:'',l.once?'jednorazowe':'',l.imp?'impuls':'',l.rec?`regularna:${l.rec.days}dni`:'',l.split&&l.split.length?'podział:'+l.split.map(q=>`${q.cat}=${n2(q.amount)}`).join('+'):'',l.ins?(l.ins.done?'ubezp:rozliczone':'ubezp:czeka'):'',l.q?'DO WERYFIKACJI':''].filter(Boolean).join(' '),l.note||'']));
+  const ops=ym=>tbl(['id','data','konto','kwota','tytuł','rodzaj','kategoria','w budżecie','znaczniki','notatka'],S.ledger.filter(l=>perOf(l.date)===ym).sort((a,z)=>a.date.localeCompare(z.date)||(a.id<z.id?-1:1)).map(l=>[l.id,l.date,l.bank,n2(l.amount),l.title,l.type,l.cat||'',l.inB?'tak':'nie',[l.fx?'fx:'+l.fx:'',l.plan?'plan:'+l.plan:'',l.debt?'dług:'+l.debt:'',l.once?'jednorazowe':'',l.imp?'impuls':'',l.man?'wpisane-ręcznie':'',l.rec?`regularna:${l.rec.days}dni`:'',l.split&&l.split.length?'podział:'+l.split.map(q=>`${q.cat}=${n2(q.amount)}`).join('+'):'',l.ins?(l.ins.done?'ubezp:rozliczone':'ubezp:czeka'):'',l.q?'DO WERYFIKACJI':''].filter(Boolean).join(' '),l.note||'']));
   const q=S.ledger.filter(l=>l.q).sort((a,z)=>a.date.localeCompare(z.date));
   L.push('## Operacje do weryfikacji','',tbl(['id','data','konto','kwota','tytuł','notatka'],q.map(l=>[l.id,l.date,l.bank,n2(l.amount),l.title,l.note||''])),
     `## Operacje — bieżący okres (${perLabel(now)})`,'',ops(now),`## Operacje — poprzedni okres (${perLabel(prev)})`,'',ops(prev));
@@ -3346,6 +3363,14 @@ function dupDo(e,l){
 function dupAuto(){
   let n=0,sm=0;
   for(const{e,l,sure}of dupPairs()){if(!sure)continue;const was=dupDo(e,l);S.dupLog.push({id:uid(),at:today(),e,l:l.id,title:l.title,was});n++;sm+=e.amount}
+  /* operacja wpisana ręcznie (man) i ta sama z wyciągu: zostaje wyciąg, kategoria i opis przechodzą z ręcznej */
+  const used=new Set();
+  for(const mr of S.ledger.filter(l=>l.man&&l.amount<0)){
+    const c=S.ledger.filter(l=>!l.man&&!used.has(l.id)&&Math.abs(l.amount-mr.amount)<0.005&&Math.abs(dayNum(l.date)-dayNum(mr.date))<=3&&!S.dismissed[`dup:${mr.id}:${l.id}`]);if(c.length!==1)continue;
+    const l=c[0],was={cat:l.cat,note:l.note,plan:l.plan,imp:l.imp,once:l.once,inB:l.inB};used.add(l.id);
+    if(cat(mr.cat)&&!(l.split&&l.split.length)){l.cat=mr.cat;if(LBUD.includes(l.type))l.inB=true}if(!l.note&&mr.title&&mr.title!==l.title)l.note=mr.title;if(mr.imp)l.imp=true;if(mr.once)l.once=true;if(mr.plan&&!l.plan)l.plan=mr.plan;
+    S.ledger=S.ledger.filter(x=>x!==mr);S.dupLog.push({id:uid(),at:today(),row:mr,e:{id:mr.id,amount:r2(-mr.amount),date:mr.date,note:mr.title},l:l.id,title:l.title,was});n++;sm-=mr.amount}
+  if(used.size)ledSyncAll(S);
   if(S.dupLog.length>200)S.dupLog=S.dupLog.slice(-200);
   return n?{n,sum:r2(sm)}:null;
 }

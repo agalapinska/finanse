@@ -98,6 +98,10 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 
 `heroCard` pokazuje **realny stan konta do wydatków**: `accBal(mainAcc())` = kotwica `accounts[].bal={date,amount}` (podaje ją użytkowniczka przez „zmień stan konta”, `ACT.balEdit`) plus operacje z Historii po tej dacie; konto wskazuje `settings.mainAcc`. Pod spodem „Gdybyś wykorzystała wszystko” = stan konta + wpływy planowane do końca okresu − niewykorzystane limity − `periodCalc().pending`. Bez kotwicy licznik wraca do `periodCalc().free`. Łuk (`gaugeCats`) dzieli wydatki zmienne na kategorie w kolorach `CC(i)` (20 kolorów + szary), a lista pod nim wyróżnia kategorie z niewykorzystanym limitem i podaje dokładną kwotę. `catAvg(id)` (średnia z 3 pełnych okresów od `settings.estFrom`) włącza się sama, gdy są 3 pełne okresy rzetelnych danych — wtedy lista pokazuje „zwykle X”.
 
+## Szybki wydatek z licznika
+
+Przycisk „+ Wydatek” w łuku na Starcie (`ACT.heroAdd`) dodaje od razu operację do `S.ledger` na koncie do wydatków z `man:true` (wpisana ręcznie, czeka na wyciąg) i `at` (znacznik czasu), więc `accBal` spada od ręki — także dla operacji z dnia kotwicy dodanych po niej. Gdy przyjdzie ta sama operacja z wyciągu (ta sama kwota, ±3 dni, dokładnie jeden kandydat), `dupAuto` usuwa ręczną, przenosi jej kategorię i opis na wiersz z wyciągu i zapisuje to w `S.dupLog` (`row`), skąd da się ją przywrócić. Przy kontroli wyciągów sprawdź wiersze `man`, które nie znalazły pary.
+
 ## Plan faz: postęp i wskazówki; wnioski „przeczytane”
 
 - `phaseProg()` liczy postęp planu: każda z 4 faz to 25% (długi — spłacona część salda względem `original`; poduszka — do progu 3, potem 6 miesięcy). Pasek w Celach (`roadStrip`) pokazuje sumę i procent przy każdym kroku.
