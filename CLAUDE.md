@@ -11,7 +11,7 @@
 
 Cała aplikacja to `index.html` (CSS i JS w środku), bez builda i bez zależności.
 
-- Stan: obiekt `S` — `settings`, `debts`, `categories`, `items` (pozycje budżetu: `fix` / `var` / `res`), `expenses`, `months[RRRR-MM]` (`extras`, `fixed`, `paid`, `inc`), `debtEvents`, `goalEvents`, `reservePays`, `goals`, `card`, `cardPays`, `sync`, `rules`, `learn`, `dismissed`, `ledger`, `banks`, `plans`, `notes`, `checked`, `quarantine`, `accounts`, `incomeCats`, `needs`.
+- Stan: obiekt `S` — `settings`, `debts`, `categories`, `items` (pozycje budżetu: `fix` / `var` / `res`), `expenses`, `months[RRRR-MM]` (`extras`, `fixed`, `paid`, `inc`, `due`), `debtEvents`, `goalEvents`, `reservePays`, `goals`, `card`, `cardPays`, `sync`, `rules`, `learn`, `dismissed`, `ledger`, `banks`, `plans`, `notes`, `checked`, `quarantine`, `accounts`, `incomeCats`, `needs`, `recNames`.
 - Widoki to funkcje zwracające HTML (`vStart`, `vBudzet`, …); akcje w `ACT` / `CHG` przez `data-act` / `data-change`; formularze przez `sheet()`.
 - Teksty po polsku, krótkie, w 2. osobie. Kwoty zawsze przez `zl()` / `fmt()`.
 
@@ -144,11 +144,29 @@ Rytm: Claude w czacie oddaje jej `zmiany-RRRR-MM-DD.json` (`{note, ops}` w forma
 
 ## Podział operacji na kategorie
 
-`l.split=[{cat,amount,note}]` (kwoty dodatnie, suma = kwota operacji bez znaku) rozbija jedną operację z Historii na kilka wpisów budżetu: `ledSyncAll` tworzy po jednym wpisie w `S.expenses` na część (`id='x'+id+'~'+i`, `part:i`) zamiast pojedynczego. Edycja takiego wpisu z listy transakcji zmienia część (`expToLed`), usunięcie — usuwa część. Podgląd i „Usuń podział” są w „Więcej ustawień”; podziały przychodzą paczką (np. koszyki Allegro rozpisane w czacie). Zakupy opłacone voucherem nie wchodzą do budżetu — przy częściowej płatności kartą dzielę proporcjonalnie tylko kwotę z karty.
+`l.split=[{cat,amount,note,b}]` (kwoty dodatnie, suma = kwota operacji bez znaku; `b` — koszyk części) rozbija jedną operację z Historii na kilka wpisów budżetu: `ledSyncAll` tworzy po jednym wpisie w `S.expenses` na część (`id='x'+id+'~'+i`, `part:i`) zamiast pojedynczego. Edycja takiego wpisu z listy transakcji zmienia część (`expToLed`), usunięcie — usuwa część. Podgląd i „Usuń podział” są w „Więcej ustawień”; podziały przychodzą paczką (np. koszyki Allegro rozpisane w czacie). Zakupy opłacone voucherem nie wchodzą do budżetu — przy częściowej płatności kartą dzielę proporcjonalnie tylko kwotę z karty.
+
+Użytkowniczka rozbija kwotę także sama (`splitOpen`, okno „Rozbij kwotę”): w przeglądzie tygodnia (przycisk na karcie), w edycji transakcji z listy i w Historii (formularz operacji → „części”, „Więcej ustawień”). Wpisuje kwoty części, ostatni wiersz „Reszta” liczy się sam; każda część ma opis, kategorię i koszyk.
+
+- Operacja z Historii dostaje `l.split` (`splitApply`); koszyk części żyje w `q.b` — `ledSyncAll` kopiuje go na wpis, `expToLed` zapisuje z powrotem po przesunięciu karty. Część z koszykiem „oszczędności” zachowuje kategorię (nie wypada z budżetu).
+- Wydatek wpisany ręcznie (bez `lid`) jest zastępowany osobnymi wpisami z `sp:true`. Taki podział nie sparuje się już sam z operacją z wyciągu po kwocie — przy kontroli wyciągów sprawdź wpisy `sp`.
+- Część bez wybranego koszyka („przesunę kartę”) wraca do kolejki przeglądu jako osobna karta; część z koszykiem dostaje `sw:true`. Części nie uczą reguł sprzedawcy (`S.learn`).
+- W przeglądzie podział jest wpisem w `RV.hist` (`split:1`), więc „Cofnij” zdejmuje go w kolejności; poza przeglądem cofa go przycisk w komunikacie (`splitUndo` ze zrzutu `splitSnap`).
+- `dupAuto` przenosi podział z ręcznej operacji (`man`) na wiersz z wyciągu razem ze znacznikami części.
 
 ## Regularne płatności
 
 Operacja z `l.rec={days}` (pole „regularna” w formularzu operacji albo „Regularna płatność” w „Więcej ustawień”) tworzy serię po tytule (`recSeries`, klucz `mkey(title)`). `recPayments(ym)` dokłada ją do `payments(ym)` w okresie, w którym wypada kolejny termin (ostatnia operacja serii + `days`); operacja z wyciągu o tym samym tytule w tym okresie odhacza ją sama (`auto`), ręczne odhaczenie zapisuje `months[ym].paid['rec-'+klucz]`. Seria z `fx` na koszt stały, który ma dzień płatności, nie jest dublowana. Regularne płatności nie wchodzą do `periodCalc` — to lista kontrolna, nie pozycja budżetu.
+
+## Płatności: lista i okno pozycji
+
+Prośba użytkowniczki (2026-12-02): w Płatnościach mają być wszystkie regularne płatności w okresie, w którym trzeba je opłacić; stuknięcie pozycji zmienia nazwę, kwotę i termin, a kratka tylko oznacza zapłacone.
+
+- `payments(ym)` zwraca każdy koszt stały (`type:'fix'`), także bez dnia płatności (na końcu listy, „bez daty”). Koszt stały jest „zapłacony” tak samo jak w `budget()`: odhaczony (`m.paid`), podpięty w Historii (`m.fxAuto`, wtedy `auto`) albo z kwotą w `m.fixed`. Seria regularna z `fx` na koszt stały nie jest dublowana.
+- Wiersz to `div.pay` z dwoma celami: `label.ckl` (kratka, `CHG.pay` → `togglePay`) i `button.payb` (`ACT.payEdit`). Nie wracaj do `<label>` na cały wiersz.
+- `ACT.payEdit({key,ym})`: nazwa trafia zawsze do źródła (`debts[].name`, `items[].name`, `goals.jar.name`, a dla serii regularnej do `S.recNames[klucz]`). Kwota i termin — zależnie od pola „Zmiana dotyczy”: „tego okresu i kolejnych” zmienia źródło (`payment`/`amount`/`bill`/`monthly` i `day`; w przyszłym okresie pozycja budżetu dostaje `nextAmount`/`nextFrom`), „tylko tego okresu” zapisuje `months[ym].due[klucz]={amount,date}`. Dla serii regularnej zawsze `due` (kolejne terminy liczą się z ostatniej operacji) plus pole „co ile dni”.
+- `due` czytają `itemAmt(it,ym)` (więc budżet, wyliczenie okresu i licznik widzą kwotę okresu) oraz `payments()` (termin i kwota niezapłaconej pozycji). Klucze jak w `payments()`: `i:<id>`, `d:<id>`, `r:<id>`, `jar:x`, `rec:<klucz>`.
+- Zapłaconej pozycji zmiana kwoty poprawia zapis: zdarzenie raty lub słoika jest zastępowane, `m.fixed`/`reservePays` nadpisywane. Kwota jest zablokowana, gdy pochodzi z operacji w Historii (rata z `l.dev`, koszt z `fxAuto`); seria odhaczona wyciągiem otwiera tę operację; spłata karty i wpływy nie mają tego okna (wpływ otwiera edycję dochodu).
 
 ## Wygląd (warstwa v3)
 
