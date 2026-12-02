@@ -185,11 +185,11 @@ Dwukierunkowa, między urządzeniami użytkowniczki (`CLOUD`, `cloudSync()`). Ca
 
 ### Kolejne urządzenie (link + kod)
 
-Ustawienia → „Dodaj urządzenie” na urządzeniu już połączonym (`ACT.cloudAdd`, `linkMake`): repozytorium, token i klucz szyfrowania są szyfrowane AES-GCM kluczem z jednorazowego 8-znakowego kodu (PBKDF2) i pokazane jako link `…/#polacz=<dane>` oraz kod QR (`qrSvg`, własny generator, bez bibliotek). Nowe urządzenie otwiera link albo wkleja go w Ustawienia → „Mam link z innego urządzenia” (`ACT.cloudJoin`, `linkOpen`) i wpisuje kod; dalej działa zwykłe `cloudConnect`.
+Ustawienia → „Dodaj urządzenie” na urządzeniu już połączonym (`ACT.cloudAdd`, `linkMake`): repozytorium, token i klucz szyfrowania są szyfrowane AES-GCM kluczem z jednorazowego 8-znakowego kodu (PBKDF2) i pokazane jako link `…/#polacz=<dane>` (bez kodu QR — użytkowniczka go nie chce). Nowe urządzenie otwiera link albo wkleja go w Ustawienia → „Mam link z innego urządzenia” (`ACT.cloudJoin`, `linkOpen`) i wpisuje kod; dalej działa zwykłe `cloudConnect`.
 
 - Link bez kodu niczego nie odblokowuje; kod nigdy nie trafia do linku ani do schowka. Każde otwarcie okna tworzy nowy link i kod.
 - `linkTake()` przy starcie i przy `hashchange` zapamiętuje dane z `#polacz=` i od razu usuwa je z adresu. Nie dopisuj niczego, co zostawi ten fragment w historii albo wyśle go dalej.
-- Aplikacja z ekranu początkowego iPhone’a ma osobną pamięć niż Safari — tam link trzeba wkleić w aplikacji (kod QR otwiera Safari).
+- Aplikacja z ekranu początkowego iPhone’a ma osobną pamięć niż Safari — tam link trzeba wkleić w aplikacji (kliknięty link otwiera Safari).
 - Przy pierwszym połączeniu (`CLOUD.base` puste) okno „Różne dane na urządzeniach” domyślnie proponuje dane wspólne, nie lokalne.
 - Kanał „Zmiany od Claude” jest osobny: nowe urządzenie dostaje zmiany przez synchronizację, a własne parowanie (kod `finanse-klucz:…`) jest opcjonalne.
 

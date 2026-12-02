@@ -184,11 +184,9 @@ ok(/pierwsze kroki/i.test(await page.innerText('#view')),'pusta aplikacja startu
   await A.evaluate(()=>{DEV=null;localStorage.removeItem(SYNC_KEY);S.sync.last='';S.expenses.push({id:'t1',ts:1,date:today(),amount:42.5,cat:S.categories[0].id,note:'test połączenia'});save();render()});
   await A.click('#hdr [data-tab=ustawienia]');await A.click('[data-act=cloudOn]');await A.fill('#f_repo','ktos/dane-testowe');await A.fill('#f_token',TOK);await A.fill('#f_pass','haslo-testowe-123');await A.click('#sheet button[type=submit]');
   await A.waitForFunction(()=>!!localStorage.getItem('finanse-domowe-v1-chmura'),null,{timeout:20000});
-  await A.click('[data-act=cloudAdd]');await A.waitForSelector('#sheet .qrbox svg');
+  await A.click('[data-act=cloudAdd]');await A.waitForSelector('#sheet .linkbox .pin');
   const pin=(await A.innerText('#sheet .pin')).trim(),link=await A.evaluate(()=>LINK_OUT.url),at=await A.evaluate(()=>S.updatedAt);
-  const qr=await A.evaluate(async u=>{const svg=document.querySelector('#sheet .qrbox svg');if(!('BarcodeDetector' in window))return'brak';
-    try{const img=new Image();img.src='data:image/svg+xml,'+encodeURIComponent(svg.outerHTML);await img.decode();const c=document.createElement('canvas');c.width=c.height=600;c.getContext('2d').drawImage(img,0,0,600,600);
-      const r=await new BarcodeDetector({formats:['qr_code']}).detect(c);return r.length?(r[0].rawValue===u?'ok':'zły'):'brak'}catch(e){return'brak'}},link);
+  const shown=(await A.innerText('#sheet .lnkv')).trim()===link;
   const B=await dev();await B.goto(link);await B.waitForSelector('#sheet[open] #f_pin');
   const clean=await B.evaluate(()=>!location.href.includes('polacz')&&!document.querySelector('#f_link'));
   await B.fill('#f_pin','AAAA BBBB');await B.click('#sheet button[type=submit]');await B.waitForSelector('#sheet .fld[data-k=pin] .e');
@@ -198,7 +196,7 @@ ok(/pierwsze kroki/i.test(await page.innerText('#view')),'pusta aplikacja startu
   const got=await B.evaluate(()=>S.updatedAt);
   /* urządzenie z synchronizacją, ale bez klucza do paczki: czeka, nie przeskakuje jej */
   const wait=await B.evaluate(async()=>{const ix=await (await fetch('sync/index.json')).json();if(!(ix.updates||[]).length)return true;await syncEnable();await syncCheck();return S.sync.last===''&&SY.wait===ix.updates.slice().sort()[0]});
-  ok(/^[A-HJ-NP-Z2-9]{4} [A-HJ-NP-Z2-9]{4}$/.test(pin)&&!link.includes('github_pat')&&!link.includes('ktos')&&qr!=='zły'&&clean&&bad&&got===at&&puts===1,`kolejne urządzenie: link + kod (bez jawnego tokenu, zły kod odrzucony, dane pobrane, nic nie nadpisane${qr==='ok'?', kod QR odczytany':''})`+(qr==='zły'?' — KOD QR prowadzi gdzie indziej':''));
+  ok(/^[A-HJ-NP-Z2-9]{4} [A-HJ-NP-Z2-9]{4}$/.test(pin)&&!link.includes('github_pat')&&!link.includes('ktos')&&shown&&clean&&bad&&got===at&&puts===1,'kolejne urządzenie: link + kod (bez jawnego tokenu, zły kod odrzucony, dane pobrane, nic nie nadpisane)');
   ok(lone&&wait,'paczki od Claude: urządzenie bez klucza czeka na inne, gdy dane są synchronizowane; samodzielne idzie dalej');
   await A.context().close();await B.context().close()}
 ok(!errs.length,'konsola bez błędów'+(errs.length?': '+errs.join(' | '):''));
