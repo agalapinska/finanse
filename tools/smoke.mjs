@@ -55,6 +55,20 @@ await page.click('#nav [data-tab=transakcje]');await page.click('[data-act=txSeg
 await page.keyboard.press('ArrowRight');await page.waitForTimeout(350);await page.keyboard.press('ArrowLeft');await page.waitForTimeout(350);await page.click('[data-act=revClose]');
 s=await S();const imp=s.expenses.slice(before);
 ok(imp.length===2&&imp.every(e=>e.rev&&e.src==='rev')&&imp.filter(e=>e.b==='n').length===1&&imp.filter(e=>e.b==='w').length===1&&Object.keys(s.learn).length===2,'przegląd: koszyki przypisane i zapamiętane');
+/* czwarty kierunek: w górę = „inne” (klawisz, przeciągnięcie, cofnięcie) */
+{const rr=await page.evaluate(async()=>{const wait=ms=>new Promise(r=>setTimeout(r,ms)),ym=ymNow(),c0=S.categories[0].id;
+  const mk=id=>{const e={id,ts:Date.now(),date:today(),amount:33,cat:c0,note:'Test inne '+id};S.expenses.push(e);return e};const a=mk('rvo1'),b2=mk('rvo2');
+  const o0=monthStats(ym).o,s0=monthStats(ym).s;ACT.review();const qi=id=>RV.q.findIndex(e=>e.id===id);
+  RV.i=qi('rvo1');renderRev();document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true}));await wait(320);
+  const key=a.b==='o'&&a.cat===c0&&a.sw&&S.learn[mkey(a.note)]?.b==='o';
+  RV.i=qi('rvo2');renderRev();const c=document.querySelector('.rv-card.p0'),r=c.getBoundingClientRect(),x=r.left+40,y=r.top+30,ev=(t,yy)=>c.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:1,clientX:x,clientY:yy}));
+  c.setPointerCapture=()=>{};ev('pointerdown',y);ev('pointermove',y-120);const lit=document.querySelector('#rvb_o').classList.contains('on');ev('pointerup',y-120);await wait(320);
+  const drag=b2.b==='o',st=monthStats(ym),stat=Math.abs(st.o-o0-66)<0.01&&Math.abs(st.s-s0)<0.01;
+  ACT.revUndo();const undo=b2.b!=='o';ACT.revClose();
+  U.tab='transakcje';U.tx.seg='lista';U.tx.b='o';render();const tiles=[...document.querySelectorAll('#txGrid .tile.b-o')].length;U.tx.b='';U.tx.seg='sum';render();const row=/poza planem/.test(document.querySelector('#view').innerHTML);
+  S.expenses=S.expenses.filter(e=>e!==a&&e!==b2);delete S.learn[mkey(a.note)];delete S.learn[mkey(b2.note)];U.tx.seg='lista';save();render();
+  return{key,lit,drag,stat,undo,tiles:tiles===1,row}});
+ok(Object.values(rr).every(Boolean),'przegląd: w górę = „inne” (klawisz i przeciągnięcie, cofnięcie, osobno od oszczędności)'+(Object.values(rr).every(Boolean)?'':': '+JSON.stringify(rr)))}
 await page.click('#nav [data-tab=historia]');
 r=await page.evaluate(()=>{const l=S.ledger.find(x=>x.exp),n=S.expenses.length;CHG.ledCat({id:l.id},{value:''});const off=S.expenses.length===n-1&&!l.inB;CHG.ledCat({id:l.id},{value:S.categories[1].id});return off&&S.expenses.length===n&&l.inB&&S.expenses.find(e=>e.lid===l.id).cat===S.categories[1].id});
 ok(r,'historia: zmiana kategorii zdejmuje wydatek z budżetu i przywraca go');

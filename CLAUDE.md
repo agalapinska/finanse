@@ -19,7 +19,7 @@ Cała aplikacja to `index.html` (CSS i JS w środku), bez builda i bez zależno�
 
 Zakładka „Transakcje” (`vTransakcje`: Podsumowanie / Lista / Wnioski); Ustawienia są pod ikoną w nagłówku, nie w dolnej nawigacji.
 
-- Wydatek ma dodatkowo: `b` — koszyk (`n` potrzeby, `w` zachcianki, `s` oszczędności), `src:'rev'` i `k` (klucz duplikatu) dla importu, `rev` (czy przejrzany), `mood`, `fx` (id stałej pozycji budżetu, którą opłaca). Wpis z `cat:''` to oszczędności/inwestycja — poza budżetem. Wpis z `fx` nie liczy się do wydatków zmiennych: import wpisuje sumę do `months[RRRR-MM].fixed`.
+- Wydatek ma dodatkowo: `b` — koszyk (`n` potrzeby, `w` zachcianki, `s` oszczędności, `o` inne — poza planem podziału dochodu, kategoria zostaje), `src:'rev'` i `k` (klucz duplikatu) dla importu, `rev` (czy przejrzany), `mood`, `fx` (id stałej pozycji budżetu, którą opłaca). Wpis z `cat:''` to oszczędności/inwestycja — poza budżetem. Wpis z `fx` nie liczy się do wydatków zmiennych: import wpisuje sumę do `months[RRRR-MM].fixed`.
 - Import (`importRevolut`): CSV z Revoluta wgrywany tym samym przyciskiem co plik danych. Kolejność klasyfikacji (`classify`): `S.learn` (wyuczone z przeglądu, klucz `mkey(opis)`) → `S.rules` (pierwsza pasująca; `skip` przelew własny, `sav` oszczędności, `debt` rata, `cat`+`b`+`fx`) → kategoria domyślna. Duplikaty: `txKey` = kwota + saldo po operacji + początek opisu.
 - Przegląd tygodnia (`RV`, `renderRev`, `revAssign`): kolejka to wpisy z `src` bez `rev`; każdy wybór zapisuje się do `S.learn`.
 - Wnioski (`insights()`): wyłącznie jawne reguły progowe, każda z opisem w polu `rule`. Ukryte id trafiają do `S.dismissed`.
@@ -90,7 +90,7 @@ Zakładka „Historia” (`vHistoria`, `ledRows`, `ledForm`) pokazuje `S.ledger`
 ## Impulsy, przegląd przesuwaniem, przyciski arkusza
 
 - Impuls: `l.imp` w `S.ledger` (źródło prawdy dla operacji z Historii) i `e.imp` w `S.expenses` (`ledSyncAll` kopiuje l→e, `expToLed` e→l). Oznaczanie: formularz operacji, edycja ręcznego wydatku, przycisk w przeglądzie tygodnia. Kolor `--imp` (pomarańcz) jest tylko dla impulsów. `impCard(ym)` we Wnioskach sumuje `impOf(ym)` i rysuje 6 okresów; filtr „Impulsy” w Historii.
-- Przegląd tygodnia (`revQueue`): wydatki z bieżącego okresu i ostatnich 7 dni bez flagi `e.sw` (przesunięte) oraz świeży import (`src && !rev`). Przesunięcie: w lewo zachcianka, w prawo potrzeba, w dół oszczędności.
+- Przegląd tygodnia (`revQueue`): wydatki z bieżącego okresu i ostatnich 7 dni bez flagi `e.sw` (przesunięte) oraz świeży import (`src && !rev`). Przesunięcie: w lewo zachcianka, w prawo potrzeba, w dół oszczędności, w górę „inne” (`b:'o'`, `monthStats().o`; nie wlicza się do oszczędności).
 - `sheet()`: stopka to „Wróć” (`onBack`, tekst) · „Anuluj” (obrys) · główna akcja; usuwanie jest osobnym przyciskiem pod stopką.
 - Pasek na telefonie: 5 zakładek naraz (20% szerokości), reszta po przesunięciu; `navEdges()` dodaje cień po stronie, gdzie jest ciąg dalszy.
 
