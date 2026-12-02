@@ -183,6 +183,16 @@ Dwukierunkowa, między urządzeniami użytkowniczki (`CLOUD`, `cloudSync()`). Ca
 - Nieudane odszyfrowanie nigdy nie może kończyć się zapisem do repozytorium.
 - `save(false)` nie zmienia `updatedAt`, więc nie wyzwala wysyłki. Formularz, który nie powinien oznaczać danych jako zmienione, musi zwrócić `false` z `onSubmit` i zamknąć się sam.
 
+### Kolejne urządzenie (link + kod)
+
+Ustawienia → „Dodaj urządzenie” na urządzeniu już połączonym (`ACT.cloudAdd`, `linkMake`): repozytorium, token i klucz szyfrowania są szyfrowane AES-GCM kluczem z jednorazowego 8-znakowego kodu (PBKDF2) i pokazane jako link `…/#polacz=<dane>` oraz kod QR (`qrSvg`, własny generator, bez bibliotek). Nowe urządzenie otwiera link albo wkleja go w Ustawienia → „Mam link z innego urządzenia” (`ACT.cloudJoin`, `linkOpen`) i wpisuje kod; dalej działa zwykłe `cloudConnect`.
+
+- Link bez kodu niczego nie odblokowuje; kod nigdy nie trafia do linku ani do schowka. Każde otwarcie okna tworzy nowy link i kod.
+- `linkTake()` przy starcie i przy `hashchange` zapamiętuje dane z `#polacz=` i od razu usuwa je z adresu. Nie dopisuj niczego, co zostawi ten fragment w historii albo wyśle go dalej.
+- Aplikacja z ekranu początkowego iPhone’a ma osobną pamięć niż Safari — tam link trzeba wkleić w aplikacji (kod QR otwiera Safari).
+- Przy pierwszym połączeniu (`CLOUD.base` puste) okno „Różne dane na urządzeniach” domyślnie proponuje dane wspólne, nie lokalne.
+- Kanał „Zmiany od Claude” jest osobny: nowe urządzenie dostaje zmiany przez synchronizację, a własne parowanie (kod `finanse-klucz:…`) jest opcjonalne.
+
 ## Zmiany od Claude (`sync/`)
 
 Kanał jednokierunkowy: Claude → aplikacja. Aplikacja przy otwarciu pobiera `sync/index.json`, odszyfrowuje paczki o numerze wyższym niż `S.sync.last` i wykonuje ich operacje. Paczka to lista operacji, nie cały stan, więc lokalne zmiany użytkowniczki zostają.
@@ -194,6 +204,8 @@ Kanał jednokierunkowy: Claude → aplikacja. Aplikacja przy otwarciu pobiera `s
 1. Parowanie (raz na urządzenie): użytkowniczka wkleja kod `finanse-klucz:…` → `node tools/sync.mjs device '<kod>' <nazwa>` → commit `sync/index.json`.
 2. Wysyłka: zapisz paczkę **poza repozytorium**, np. `{"note":"3 wydatki z 12.11","ops":[…]}` → `node tools/sync.mjs push /ścieżka/paczka.json` → commit i push katalogu `sync/`.
 3. `note` pokazuje się w aplikacji jako komunikat „Od Claude: …” z przyciskiem „Cofnij”.
+
+Urządzenie, które nie ma klucza do paczki (sparowane później), a ma włączoną synchronizację urządzeń, **nie przeskakuje jej**: czeka (`SY.wait`), aż zastosuje ją urządzenie sparowane wcześniej i stan przyjdzie synchronizacją. Inaczej przesunięty `S.sync.last` rozszedłby się po urządzeniach i paczka przepadłaby. Bez synchronizacji urządzeń takie paczki są pomijane jak dawniej. Wyjście awaryjne: „Pomiń tę paczkę” w karcie.
 
 Wadliwa paczka (np. ścieżka do nieistniejącego elementu) nie zostanie zastosowana i zablokuje kolejne. Naprawa: usuń jej numer z `updates` w `sync/index.json` i wyślij poprawioną.
 

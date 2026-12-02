@@ -171,5 +171,35 @@ r=await page.evaluate(()=>{
 ok(Object.values(r).every(Boolean),'inwestycje (pozycja, pula, rozdzielenie, wycena, widget w Celach), duplikaty, rata z Historii zamiast odhaczenia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
 await page.evaluate(()=>{localStorage.clear();location.hash='start'});await page.reload();
 ok(/pierwsze kroki/i.test(await page.innerText('#view')),'pusta aplikacja startuje');
+/* kolejne urządzenie: link z kodem zamiast przepisywania tokenu (repozytorium udawane w pamięci) */
+{const TOK='github_pat_TESTOWY_0123456789abcdefghijABCDEFGHIJ0123456789abcdefghijABCDEFGHIJ0123456789abcdefghi';let file=null,puts=0;
+  const dev=async()=>{const c=await b.newContext({viewport:{width:390,height:844}});
+    await c.route('https://api.github.com/**',route=>{const q=route.request();
+      if(q.headers().authorization!=='Bearer '+TOK)return route.fulfill({status:401,body:'{}'});
+      if(q.method()==='GET')return file?route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({sha:'s'+puts,content:file})}):route.fulfill({status:404,body:'{}'});
+      file=JSON.parse(q.postData()).content;puts++;return route.fulfill({status:200,contentType:'application/json',body:'{}'})});
+    const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));return p};
+  const A=await dev();await A.goto(URL);
+  const lone=await A.evaluate(async()=>{await syncEnable();await syncCheck();const ix=await (await fetch('sync/index.json')).json();return S.sync.last===(ix.updates||[]).sort().at(-1)||!(ix.updates||[]).length});
+  await A.evaluate(()=>{DEV=null;localStorage.removeItem(SYNC_KEY);S.sync.last='';S.expenses.push({id:'t1',ts:1,date:today(),amount:42.5,cat:S.categories[0].id,note:'test połączenia'});save();render()});
+  await A.click('#hdr [data-tab=ustawienia]');await A.click('[data-act=cloudOn]');await A.fill('#f_repo','ktos/dane-testowe');await A.fill('#f_token',TOK);await A.fill('#f_pass','haslo-testowe-123');await A.click('#sheet button[type=submit]');
+  await A.waitForFunction(()=>!!localStorage.getItem('finanse-domowe-v1-chmura'),null,{timeout:20000});
+  await A.click('[data-act=cloudAdd]');await A.waitForSelector('#sheet .qrbox svg');
+  const pin=(await A.innerText('#sheet .pin')).trim(),link=await A.evaluate(()=>LINK_OUT.url),at=await A.evaluate(()=>S.updatedAt);
+  const qr=await A.evaluate(async u=>{const svg=document.querySelector('#sheet .qrbox svg');if(!('BarcodeDetector' in window))return'brak';
+    try{const img=new Image();img.src='data:image/svg+xml,'+encodeURIComponent(svg.outerHTML);await img.decode();const c=document.createElement('canvas');c.width=c.height=600;c.getContext('2d').drawImage(img,0,0,600,600);
+      const r=await new BarcodeDetector({formats:['qr_code']}).detect(c);return r.length?(r[0].rawValue===u?'ok':'zły'):'brak'}catch(e){return'brak'}},link);
+  const B=await dev();await B.goto(link);await B.waitForSelector('#sheet[open] #f_pin');
+  const clean=await B.evaluate(()=>!location.href.includes('polacz')&&!document.querySelector('#f_link'));
+  await B.fill('#f_pin','AAAA BBBB');await B.click('#sheet button[type=submit]');await B.waitForSelector('#sheet .fld[data-k=pin] .e');
+  const bad=await B.evaluate(()=>$('#sheet').open&&!localStorage.getItem('finanse-domowe-v1-chmura'));
+  await B.fill('#f_pin',pin.toLowerCase());await B.click('#sheet button[type=submit]');
+  await B.waitForFunction(()=>!!localStorage.getItem('finanse-domowe-v1-chmura')&&S.expenses.some(e=>e.id==='t1'),null,{timeout:20000});
+  const got=await B.evaluate(()=>S.updatedAt);
+  /* urządzenie z synchronizacją, ale bez klucza do paczki: czeka, nie przeskakuje jej */
+  const wait=await B.evaluate(async()=>{const ix=await (await fetch('sync/index.json')).json();if(!(ix.updates||[]).length)return true;await syncEnable();await syncCheck();return S.sync.last===''&&SY.wait===ix.updates.slice().sort()[0]});
+  ok(/^[A-HJ-NP-Z2-9]{4} [A-HJ-NP-Z2-9]{4}$/.test(pin)&&!link.includes('github_pat')&&!link.includes('ktos')&&qr!=='zły'&&clean&&bad&&got===at&&puts===1,`kolejne urządzenie: link + kod (bez jawnego tokenu, zły kod odrzucony, dane pobrane, nic nie nadpisane${qr==='ok'?', kod QR odczytany':''})`+(qr==='zły'?' — KOD QR prowadzi gdzie indziej':''));
+  ok(lone&&wait,'paczki od Claude: urządzenie bez klucza czeka na inne, gdy dane są synchronizowane; samodzielne idzie dalej');
+  await A.context().close();await B.context().close()}
 ok(!errs.length,'konsola bez błędów'+(errs.length?': '+errs.join(' | '):''));
 await b.close();srv.close();process.exit(fail?1:0);
