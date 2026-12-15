@@ -15,6 +15,11 @@
       "name": "urządzenie 3",
       "pub": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqwEb5vtw6e41fETb/yZLy7Tnfm/jZGJPTbHmHx+UMnWK3IeUmnN2S4rPyDcBoxZzViKSdPxhFXlX569steUXCSMYVUon7dpAsUdNQOSaw7r9dlds0KoVsVWG5hyTXQLYotjAVmx5q4V7Ib7Y0DOgUy6zJJmkaMaNBx1IjRkAkXAMafL7M5hdw//nY7TtW+xdbrCfcZPOAdhJjhB36m+6InYFDPdaWu5pBJq4se3RG0hxCRcT81L3iUzgWO/kIoVqt/ZjBm1BM5cgINAcXgzASkpLdvlPW/GbTxd5/fOmvLgFLHu/lswsRZNjQz5J0LbkImFiJjqmRrTOHnuRKvg36wIDAQAB",
       "added": "2026-11-17"
+    },
+    "tvputeqe": {
+      "name": "urządzenie 4",
+      "pub": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0Q5pFSyJu3YKmQ/xARQTY6xV1S5445IqvxcuqMltdHIMUEiVWdsICtK9fB8fZm9aHa5fXCoB2bXhnT0O8VQ0InxBgeav4BVJOWmYa0Zs2QvAOl1bc3TKm6tgR807MSMAAec9UaNE/Q2If+roubuurI+wNvSHmbiUJBnayb+8yJEhJJ0t1N68dnd9WRZZv3QSXsFWShUzMd9LrIgMPGZ1RtJPcIw1lhbX1C8sJvE51SDTYnbWnUqZ/7rnarL28EEMu2GfAbqrP8lmk3gbx2hgaFovEyXGIdruxOKCuR50C5VdXohDaJlvs12NmPIPViHCvFT0XMr++aYTISGG7Ftg+QIDAQAB",
+      "added": "2026-12-15"
     }
   },
   "updates": [
