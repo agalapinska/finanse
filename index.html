@@ -729,6 +729,10 @@ details.cat summary.bc{display:flex;align-items:center;gap:14px;padding:14px 0}
 .bar.soft i{border-radius:99px;background-image:none}
 .bar.soft b{top:-4px;bottom:-4px}
 .hero-after span small{display:block;font-weight:500;font-size:12px;margin-top:2px}
+.hero-eq{margin-top:12px}.hero-eq .kv{align-items:baseline;font-size:15px}.hero-eq .kv small,.hero-sum small{display:block;font-size:12px;line-height:1.35;color:var(--muted);font-weight:400;margin-top:1px}
+.hero-eq .kv .am{white-space:nowrap}.hero-eq .kv.total span:first-child{color:var(--text)}.hero-eq .kv.total .am{font-size:20px;color:var(--accent)}.hero-eq .kv.total.neg .am{color:var(--danger)}
+.hero .hero-h2{margin-top:18px}.hero-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.hero-sum div{padding:10px 12px;border-radius:var(--r-s);background:color-mix(in srgb,var(--text) 5%,transparent)}.hero-sum b{display:block;font-size:17px;font-weight:700;margin-top:3px}
+.hero .hero-sum+.note{margin-top:8px}
 .hero-after.sec{margin-top:6px;background:color-mix(in srgb,var(--text) 5%,transparent);font-size:14px}
 .hero-after.sec b{font-size:16px;color:var(--text-2)}.hero-after.sec.neg{background:color-mix(in srgb,var(--danger-fill) 10%,transparent)}.hero-after.sec.neg b{color:var(--danger)}
 .hbal{display:flex;gap:14px;align-items:center;text-align:left}
@@ -1684,13 +1688,34 @@ function heroCard(b,ym){
   const parts=b.cats.map((c,i)=>({c,i,name:c.name,color:CC(i),limit:c.varLimit,spent:c.manual,w:Math.max(c.varLimit,c.manual),left:r2(c.varLimit-c.manual)})).filter(x=>x.w>0.5);
   const remain=r2(sum(parts,x=>Math.max(0,x.left))),main=cn?bal:pc.free,after=cn?cn.after:pc.after;
   const ord=x=>x.left>0.5?0:x.left<-0.5?2:1,rows=[...parts].sort((x,y)=>ord(x)-ord(y)||y.left-x.left);
+  const lg=`<div class="lg">${rows.map(x=>{const av=catAvg(x.c.id);return`<button class="lgr ${x.left>0.5?'has':x.limit>0&&x.left<-0.5?'over':''}" data-act="insTx" data-id="${x.c.id}"><i style="background:${x.color}"></i><span class="rt"><b>${esc(x.name)}</b><small>wydano ${zl(x.spent,0)}${x.limit>0?` z ${zl(x.limit,0)}`:' · bez limitu'}${av!=null?` · zwykle ${zl(av,0)}`:''}</small></span><span class="lv num">${x.left>0.5?`zostało <b>${zl(x.left)}</b>`:x.left<-0.5?(x.limit>0?`ponad o ${zl(-x.left)}`:zl(x.spent)):'wykorzystany'}</span></button>`}).join('')}</div>`;
+  /* Bieżący okres z podanym stanem konta: jedna liczba (do wydania) i rachunek, z czego wynika; limity osobno, z jednym zdaniem,
+     czy mieszczą się w pieniądzach. Bez stanu konta albo dla innego okresu — wynik rachunku okresu jak dawniej. */
+  if(cn){
+    const P=cn.period,off=r2(sum(parts.filter(x=>x.limit<=0),x=>x.spent)),end=dLabel(perEnd(ym)),td0=today();
+    const inL=pc.inc.rows.filter(r=>r.day&&perDate(ym,r.day)>td0),inAll=pc.inc.rows.filter(r=>r.amount>0);
+    const dS=d=>dLabel(d).replace(/\s+\d{4}$/,'');
+    return`<section class="card hero ${P<0?'neg':''}">
+    <div class="h"><span>${P<0?'Brakuje':'Do wydania'}</span>${st==='warn'?'<span class="badge warn">szybsze tempo</span>':''}<button class="link" data-act="balEdit">zmień stan konta</button></div>
+    ${gaugeCats(parts,pace,`<div class="big">${fmt(Math.abs(P),0)}<small> zł</small></div><small>do ${end}${P>0?` · ok. ${zl(P/cn.days,0)} dziennie`:''}</small>`)}
+    <div class="hero-eq">
+      <div class="kv"><span>Na koncie do wydatków<small>${esc(acc.name)} · stan z ${dLabel(acc.bal.date)}${cn.n>1?` · razem na kontach ${zl(cn.total,0)}`:''}</small></span><span class="am num">${zl(bal)}</span></div>
+      ${cn.incLeft>0.5?`<div class="kv"><span>Jeszcze wpłynie<small>${inL.map(r=>`${esc(r.name)} · ${dS(perDate(ym,r.day))}`).join(', ')}</small></span><span class="am num">+${zl(cn.incLeft)}</span></div>`:''}
+      <div class="kv"><span>Do zapłacenia<small>raty, opłaty stałe i wpłaty na cele — jeszcze nieodhaczone w Płatnościach</small></span><span class="am num">${pc.pending>0.004?'−':''}${zl(pc.pending)}</span></div>
+      <div class="kv total ${P<0?'neg':''}"><span>${P<0?'Brakuje':'Do wydania'} do ${end}</span><span class="am num">${P<0?'−':''}${zl(Math.abs(P))}</span></div>
+    </div>
+    ${inAll.length?`<div class="meta">Wpływy okresu: ${zl(pc.inc.total,0)}${inAll.length>1||pc.inc.total-sum(inAll,r=>r.amount)>0.5?` (${inAll.map(r=>`${esc(r.name)} ${zl(r.amount,0)}${r.day?' · '+dS(perDate(ym,r.day)):''}`).join(', ')}${pc.inc.total-sum(inAll,r=>r.amount)>0.5?`, nadwyżki ${zl(pc.inc.total-sum(inAll,r=>r.amount),0)}`:''})`:''}</div>`:''}
+    <div class="h hero-h2"><span>Limity kategorii</span></div>
+    <div class="hero-sum"><div><small>limity razem</small><b class="num">${zl(b.varLimit,0)}</b></div><div><small>wydano</small><b class="num">${zl(b.manual,0)}</b>${off>0.5?`<small>w tym ${zl(off,0)} bez limitu</small>`:''}</div><div><small>zostało w limitach</small><b class="num">${zl(remain,0)}</b></div></div>
+    ${remain>0.5?(after<-0.5?`<div class="note warn">Limity pozwalają wydać jeszcze ${zl(remain,0)}, a po opłatach ${P>0.5?`zostaje ${zl(P,0)}`:'nie zostaje nic'}. Żeby zmieścić się w pieniądzach, trzeba wydać o ${zl(Math.min(remain,-after),0)} mniej, niż zakładają limity.</div>`:`<div class="note">Limity mieszczą się w pieniądzach: po wykorzystaniu wszystkich zostanie ${zl(after,0)}.</div>`):''}
+    ${lg}
+  </section>`}
   return`<section class="card hero ${main<0?'neg':''}">
-    <div class="h"><span>${main<0?'Brakuje':'Zostało'}${cur?'':' — '+ymLabel(ym)}</span>${st==='warn'?'<span class="badge warn">szybsze tempo</span>':''}${cur?`<button class="link" data-act="balEdit">${cn?'zmień stan konta':'podaj stan konta'}</button>`:''}</div>
-    ${gaugeCats(parts,pace,`<div class="big">${fmt(Math.abs(main),0)}<small> zł</small></div><small>${cn?`${esc(acc.name)} · stan z ${dLabel(acc.bal.date)}`:'wynik rachunku okresu'}</small>`)}
-    ${cn?`<div class="hero-after ${cn.period<0?'neg':''}"><span>Do wydania w tym okresie<small>do ${dLabel(perEnd(ym))} · ${cn.period>0?`ok. ${zl(cn.period/cn.days,0)} dziennie przez ${cn.days} ${plural(cn.days,'dzień','dni','dni')}`:'po opłaceniu tego, co zaplanowane'}</small></span><b class="num">${cn.period<0?'−':''}${zl(Math.abs(cn.period))}</b></div>`:''}
+    <div class="h"><span>${main<0?'Brakuje':'Zostało'}${cur?'':' — '+ymLabel(ym)}</span>${st==='warn'?'<span class="badge warn">szybsze tempo</span>':''}${cur?`<button class="link" data-act="balEdit">podaj stan konta</button>`:''}</div>
+    ${gaugeCats(parts,pace,`<div class="big">${fmt(Math.abs(main),0)}<small> zł</small></div><small>wynik rachunku okresu</small>`)}
     <div class="hero-after sec ${after<0?'neg':''}"><span>Gdybyś wykorzystała wszystkie limity</span><b class="num">${after<0?'−':''}${zl(Math.abs(after))}</b></div>
-    <div class="meta" style="text-align:center;margin-top:6px">${cn?`razem na kontach ${zl(cn.total,0)} · `:''}limity do wykorzystania ${zl(remain,0)} · zaplanowane niezapłacone ${zl(pc.pending,0)}${cn&&cn.incLeft>0.5?` · wpływy do końca okresu +${zl(cn.incLeft,0)}`:''}</div>
-    <div class="lg">${rows.map(x=>{const av=catAvg(x.c.id);return`<button class="lgr ${x.left>0.5?'has':x.limit>0&&x.left<-0.5?'over':''}" data-act="insTx" data-id="${x.c.id}"><i style="background:${x.color}"></i><span class="rt"><b>${esc(x.name)}</b><small>wydano ${zl(x.spent,0)}${x.limit>0?` z ${zl(x.limit,0)}`:' · bez limitu'}${av!=null?` · zwykle ${zl(av,0)}`:''}</small></span><span class="lv num">${x.left>0.5?`zostało <b>${zl(x.left)}</b>`:x.left<-0.5?(x.limit>0?`ponad o ${zl(-x.left)}`:zl(x.spent)):'wykorzystany'}</span></button>`}).join('')}</div>
+    <div class="meta" style="text-align:center;margin-top:6px">limity do wykorzystania ${zl(remain,0)} · zaplanowane niezapłacone ${zl(pc.pending,0)}</div>
+    ${lg}
   </section>`;
 }
 function targetCard(){
