@@ -688,6 +688,7 @@ dialog footer .primary{flex:1.5 1 0}
 .lgr.has{background:color-mix(in srgb,var(--accent) 11%,transparent);box-shadow:inset 3px 0 0 var(--accent)}
 .lgr.has .lv{color:var(--text-2)}.lgr.has .lv b{display:block;font-size:15px;color:var(--accent)}
 .lgr.over .lv{color:var(--danger);font-weight:600}
+.lgr .lv small{display:block;font-size:11.5px;color:var(--muted);font-weight:400}.lgr.wait{background:color-mix(in srgb,var(--text) 4%,transparent)}.lgr.wait .lv b{display:block;font-size:15px;color:var(--text-2)}
 .calc .cl.has{background:color-mix(in srgb,var(--accent) 9%,transparent);border-left-color:var(--accent);border-radius:0 8px 8px 0}
 .calc .d.left{font-size:13px;font-weight:700;color:var(--accent)}
 .road-top{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:600;color:var(--text-2)}
@@ -1687,8 +1688,13 @@ function heroCard(b,ym){
   const cn=cur?cashNow():null,pc=cn?cn.pc:periodCalc(b,ym),acc=cn?cn.main:null,bal=cn?cn.bal:null;
   const parts=b.cats.map((c,i)=>({c,i,name:c.name,color:CC(i),limit:c.varLimit,spent:c.manual,w:Math.max(c.varLimit,c.manual),left:r2(c.varLimit-c.manual)})).filter(x=>x.w>0.5);
   const remain=r2(sum(parts,x=>Math.max(0,x.left))),main=cn?bal:pc.free,after=cn?cn.after:pc.after;
-  const ord=x=>x.left>0.5?0:x.left<-0.5?2:1,rows=[...parts].sort((x,y)=>ord(x)-ord(y)||y.left-x.left);
-  const lg=`<div class="lg">${rows.map(x=>{const av=catAvg(x.c.id);return`<button class="lgr ${x.left>0.5?'has':x.limit>0&&x.left<-0.5?'over':''}" data-act="insTx" data-id="${x.c.id}"><i style="background:${x.color}"></i><span class="rt"><b>${esc(x.name)}</b><small>wydano ${zl(x.spent,0)}${x.limit>0?` z ${zl(x.limit,0)}`:' · bez limitu'}${av!=null?` · zwykle ${zl(av,0)}`:''}</small></span><span class="lv num">${x.left>0.5?`zostało <b>${zl(x.left)}</b>`:x.left<-0.5?(x.limit>0?`ponad o ${zl(-x.left)}`:zl(x.spent)):'wykorzystany'}</span></button>`}).join('')}</div>`;
+  /* Gdy pieniędzy po opłatach jest mniej niż niewykorzystanych limitów, kwota „do wydania” jest rozdzielana na kategorie
+     po kolei według settings.catPrio (id kategorii; pozostałe w kolejności budżetu) — każda dostaje tyle, ile zostało jej w limicie, dopóki starcza. */
+  const prio=S.settings.catPrio||[],pi=x=>{const k=prio.indexOf(x.c.id);return k<0?prio.length+x.i:k};
+  const short=!!cn&&remain>0.5&&cn.after<-0.5,give={},open=parts.filter(x=>x.left>0.5).sort((x,y)=>pi(x)-pi(y));
+  if(short){let av=Math.max(0,cn.period);for(const x of open){give[x.c.id]=r2(Math.min(x.left,av));av=r2(av-give[x.c.id])}}
+  const ord=x=>x.left>0.5?0:x.left<-0.5?2:1,rows=[...parts].sort((x,y)=>ord(x)-ord(y)||(short&&ord(x)===0?pi(x)-pi(y):y.left-x.left));
+  const lg=`<div class="lg">${rows.map(x=>{const av=catAvg(x.c.id);return`<button class="lgr ${x.left>0.5?(short&&give[x.c.id]<0.5?'wait':'has'):x.limit>0&&x.left<-0.5?'over':''}" data-act="insTx" data-id="${x.c.id}"><i style="background:${x.color}"></i><span class="rt"><b>${esc(x.name)}</b><small>wydano ${zl(x.spent,0)}${x.limit>0?` z ${zl(x.limit,0)}`:' · bez limitu'}${av!=null?` · zwykle ${zl(av,0)}`:''}</small></span><span class="lv num">${x.left>0.5?(short?`możesz wydać <b>${zl(give[x.c.id],0)}</b><small>w limicie ${zl(x.left,0)}</small>`:`zostało <b>${zl(x.left)}</b>`):x.left<-0.5?(x.limit>0?`ponad o ${zl(-x.left)}`:zl(x.spent)):'wykorzystany'}</span></button>`}).join('')}</div>`;
   /* Bieżący okres z podanym stanem konta: jedna liczba (do wydania) i rachunek, z czego wynika; limity osobno, z jednym zdaniem,
      czy mieszczą się w pieniądzach. Bez stanu konta albo dla innego okresu — wynik rachunku okresu jak dawniej. */
   if(cn){
@@ -1707,7 +1713,7 @@ function heroCard(b,ym){
     ${inAll.length?`<div class="meta">Wpływy okresu: ${zl(pc.inc.total,0)}${inAll.length>1||pc.inc.total-sum(inAll,r=>r.amount)>0.5?` (${inAll.map(r=>`${esc(r.name)} ${zl(r.amount,0)}${r.day?' · '+dS(perDate(ym,r.day)):''}`).join(', ')}${pc.inc.total-sum(inAll,r=>r.amount)>0.5?`, nadwyżki ${zl(pc.inc.total-sum(inAll,r=>r.amount),0)}`:''})`:''}</div>`:''}
     <div class="h hero-h2"><span>Limity kategorii</span></div>
     <div class="hero-sum"><div><small>limity razem</small><b class="num">${zl(b.varLimit,0)}</b></div><div><small>wydano</small><b class="num">${zl(b.manual,0)}</b>${off>0.5?`<small>w tym ${zl(off,0)} bez limitu</small>`:''}</div><div><small>zostało w limitach</small><b class="num">${zl(remain,0)}</b></div></div>
-    ${remain>0.5?(after<-0.5?`<div class="note warn">Limity pozwalają wydać jeszcze ${zl(remain,0)}, a po opłatach ${P>0.5?`zostaje ${zl(P,0)}`:'nie zostaje nic'}. Żeby zmieścić się w pieniądzach, trzeba wydać o ${zl(Math.min(remain,-after),0)} mniej, niż zakładają limity.</div>`:`<div class="note">Limity mieszczą się w pieniądzach: po wykorzystaniu wszystkich zostanie ${zl(after,0)}.</div>`):''}
+    ${remain>0.5?(after<-0.5?`<div class="note warn">Limity pozwalają wydać jeszcze ${zl(remain,0)}, a po opłatach ${P>0.5?`zostaje ${zl(P,0)}`:'nie zostaje nic'}. Do limitów brakuje ${zl(Math.min(remain,-after),0)}.${P>0.5?` Poniżej ${zl(P,0)} rozdzielone po kolei: ${open.map(x=>esc(x.name)).join(' → ')}.`:''}</div>`:`<div class="note">Limity mieszczą się w pieniądzach: po wykorzystaniu wszystkich zostanie ${zl(after,0)}.</div>`):''}
     ${lg}
   </section>`}
   return`<section class="card hero ${main<0?'neg':''}">
