@@ -31,7 +31,7 @@ for(const t of['transakcje','historia','budzet','potrzeby','dlugi','cele','ustaw
 await page.click('#hdr [data-tab=ustawienia]');await page.click('[data-act=setCard]');await page.check('#f_on');await page.fill('#f_target','3000');await page.fill('#f_due','14');await page.click('#sheet button[type=submit]');
 await page.click('nav [data-tab=start]');await page.fill('#qAmt','20');await page.click('.chip[data-cat=zycie]');
 s=await S();ok(s.card.on&&s.expenses.length===2&&s.expenses[1].card===true,'tryb karty: wydatek oznaczony „kartą”');
-ok((await page.innerText('#view')).includes('Do odłożenia na spłatę'),'widget karty widoczny na Starcie');
+await page.click('nav [data-tab=dlugi]');ok((await page.innerText('#view')).includes('Do odłożenia na spłatę'),'widget karty widoczny w Długach');
 for(const t of['transakcje','historia','budzet','potrzeby','dlugi','cele','ustawienia','start']){await page.click(`#nav [data-tab=${t}],#hdr [data-tab=${t}]`);await page.waitForTimeout(60)}
 await page.click('nav [data-tab=budzet]');const [dl]=await Promise.all([page.waitForEvent('download'),page.click('[data-act=exportMonth]')]);
 const csv=await readFile(await dl.path(),'utf8');
@@ -125,7 +125,7 @@ r=await page.evaluate(()=>{
   res.off=S.off.length===1&&S.expenses.length===n+1&&S.expenses.some(e=>e.off&&e.amount===40);
   ACT.offEdit({kind:'in'});f=document.querySelector('#sheet form');f.amount.value='10000';f.note.value='projekt';f.requestSubmit();res.offIn=S.off.length===2&&S.expenses.length===n+1;
   for(const t of['budzet','start','transakcje']){U.tab=t;U.tx.seg='wnioski';render()}res.tip=document.querySelector('#view').innerHTML.includes('Tip na następny miesiąc');U.tab='historia';render();
-  U.tab='budzet';render();res.card=document.querySelector('#view').innerHTML.includes('Poza obiegiem');return res});
+  U.tab='budzet';render();res.card=document.querySelector('#view').innerHTML.includes('Gotówka i vouchery');return res});
 ok(Object.values(r).every(Boolean),'budżet: założone/wydano/szacowane, zmiana ceny opłaty stałej, poza obiegiem'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
 r=await page.evaluate(()=>{
   const res={},I=S.inv,t0=invTotal();
@@ -154,9 +154,9 @@ r=await page.evaluate(()=>{
   ACT.review();while(RV&&RV.q[RV.i]&&RV.q[RV.i].id!=='impE')ACT.revSkip();ACT.revImp();res.imp=ie.imp===true&&impOf(ymNow()).some(e=>e.id==='impE');ACT.revClose();
   composer(null,{kind:'wyd',amount:'21',bank:'Revolut',who:'Kiosk',note:'',cat:c,fx:'',plan:'',inc:'',imp:true,date:today()});document.querySelector('#sheet form').requestSubmit();
   const il=S.ledger.at(-1);res.impLed=il.imp===true&&S.expenses.some(e=>e.lid===il.id&&e.imp);ledForm(il);res.foot=!!document.querySelector('#sheet [data-back]')&&document.querySelectorAll('#sheet footer .btn').length===3&&!!document.querySelector('#sheet .delrow [data-del]');document.querySelector('#sheet').close();
-  S.ledger.push({id:'bigL',date:today(),bank:'Revolut',amount:-9000,title:'Duży zakup',note:'',type:'zakup',cat:c,other:'',inB:true});ledSyncAll(S);const bb=budget(ymNow());const cc=calcCard(bb,ymNow());res.why=bb.left<0&&/Wyliczenie okresu/.test(cc)&&/z wyciągów/.test(cc)&&S.items.every(i=>cc.includes(esc(i.name)))&&S.categories.every(k=>cc.includes(esc(k.name)));S.ledger=S.ledger.filter(l=>l.id!=='bigL');ledSyncAll(S);
+  S.ledger.push({id:'bigL',date:today(),bank:'Revolut',amount:-9000,title:'Duży zakup',note:'',type:'zakup',cat:c,other:'',inB:true});ledSyncAll(S);const bb=budget(ymNow());const cc=calcCard(bb,ymNow());res.why=bb.left<0&&/Wpływy i wydatki okresu/.test(cc)&&/z wyciągów/.test(cc)&&S.items.every(i=>cc.includes(esc(i.name)))&&S.categories.every(k=>cc.includes(esc(k.name)));S.ledger=S.ledger.filter(l=>l.id!=='bigL');ledSyncAll(S);
   {const ym=ymNow(),fi=S.items.find(i=>i.type==='fix'),mm=M(ym);delete mm.fixed[fi.id];mm.paid[fi.id]=false;const p0=periodCalc(budget(ym),ym);mm.paid[fi.id]=true;const p1=periodCalc(budget(ym),ym);
-    res.paidOnly=r2(p0.free-p1.free)===itemAmt(fi,ym)&&r2(p0.pending-p1.pending)===itemAmt(fi,ym)&&r2(p0.after-p1.after)===0&&/nie zapłacono — nie liczę/.test((mm.paid[fi.id]=false,calcCard(budget(ym),ym)))}
+    res.paidOnly=r2(p0.free-p1.free)===itemAmt(fi,ym)&&r2(p0.pending-p1.pending)===itemAmt(fi,ym)&&r2(p0.after-p1.after)===0&&/opłata stała · do zapłaty/.test((mm.paid[fi.id]=false,calcCard(budget(ym),ym)))}
   {const doc=chatDoc(),js=doc.slice(doc.indexOf('```json')+7,doc.indexOf('```',doc.indexOf('```json')+7));let okj=false;try{okj=Array.isArray(JSON.parse(js).ops)}catch(e){}U.tab='ustawienia';render();res.chat=/Wynik bieżącego okresu/.test(doc)&&S.items.every(i=>doc.includes(i.id))&&S.debts.every(x=>doc.includes(x.id))&&okj&&/Pobierz plik dla czatu/.test(document.querySelector('#view').innerHTML)}
   {const ym=ymNow(),d0=addDays(perStart(ym),-20);S.ledger.push({id:'recL',date:d0,bank:'Revolut',amount:-45.5,title:'Siłownia Fit',note:'',type:'zakup',cat:c,other:'',inB:true,rec:{days:30}});ledSyncAll(S);
     const p1=payments(ym).find(p=>p.key.startsWith('rec:'));res.rec=!!p1&&p1.amount===45.5&&p1.date===addDays(d0,30)&&!p1.paid;togglePay(p1.key,ym);res.recTick=payments(ym).find(p=>p.key===p1.key).paid===true;togglePay(p1.key,ym);
@@ -177,7 +177,7 @@ r=await page.evaluate(()=>{
     S.ledger.push({id:'stmtQ',date:today(),bank:ac.name,amount:-41.37,title:'PIEKARNIA SP',note:'',type:'zakup',cat:'',other:'',inB:false});const du=dupAuto();
     res.quickMerge=!!du&&!S.ledger.includes(mr)&&S.ledger.find(l=>l.id==='stmtQ').cat===mr.cat&&S.ledger.find(l=>l.id==='stmtQ').inB===true&&S.dupLog.some(x=>x.row&&x.row.id===mr.id)}
   {const cn=cashNow(),ym=ymNow();res.cash=!!cn&&r2(cn.period)===r2(cn.bal+cn.incLeft-cn.pending)&&r2(cn.after)===r2(cn.period-cn.remain)&&cn.total>=cn.bal-0.01;
-    U.tab='budzet';render();res.chip=/do wydania w okresie/.test(document.querySelector('#hdr').innerHTML);U.tab='start';render();res.chipStart=!/do wydania w okresie/.test(document.querySelector('#hdr').innerHTML)&&/Razem na kontach/.test(document.querySelector('#view').innerHTML)&&/class="flow"/.test(document.querySelector('#view').innerHTML);
+    U.tab='budzet';render();res.chip=/do wydania w okresie/.test(document.querySelector('#hdr').innerHTML);U.tab='start';render();res.chipStart=!/do wydania w okresie/.test(document.querySelector('#hdr').innerHTML)&&/Razem na kontach/.test(document.querySelector('#view').innerHTML)&&!/class="flow"/.test(document.querySelector('#view').innerHTML)&&/class="flow"/.test(vBudzet());
     const nc={id:'limC',name:'Bez limitu test',b:'w'};S.categories.push(nc);U.tab='budzet';render();const hasBtn=!!document.querySelector('[data-act=limitAdd][data-cat=limC]');ACT.limitAdd({cat:'limC'});const f=document.querySelector('#sheet form');f.elements.amount.value='250';f.requestSubmit();
     res.limit=hasBtn&&budget(ym).cats.find(k=>k.id==='limC').varLimit===250}
   U.tab='transakcje';U.tx.seg='wnioski';render();res.impCard=document.querySelector('#view').innerHTML.includes('data-chart="imp"');
@@ -186,7 +186,7 @@ ok(Object.values(r).every(Boolean),'inwestycje (pozycja, pula, rozdzielenie, wyc
 /* Płatności: wszystkie koszty stałe na liście, stuknięcie = edycja (nazwa, kwota, termin), kratka = zapłacone */
 r=await page.evaluate(async()=>{
   const res={},ym=ymNow(),nx=ymAdd(ym,1),wait=ms=>new Promise(r=>setTimeout(r,ms)),q=s=>document.querySelector(s),c0=S.categories[0].id,pay=k=>payments(ym).find(x=>x.key===k);
-  S.items.push({id:'pt1',cat:c0,name:'Internet test',amount:60,type:'fix',day:null,note:''});U.tab='start';U.ym=ym;render();
+  S.items.push({id:'pt1',cat:c0,name:'Internet test',amount:60,type:'fix',day:null,note:''});U.tab='dlugi';U.ym=ym;render();
   res.listed=!!pay('i:pt1')&&!pay('i:pt1').date&&!!q('.payb[data-key="i:pt1"]');
   q('.payb[data-key="i:pt1"]').click();let f=q('#sheet form');res.sheet=q('#sheet').open&&f.name.value==='Internet test'&&!pay('i:pt1').paid;
   f.name.value='Internet dom';f.amount.value='75';f.date.value=perDate(ym,15);f.requestSubmit();
