@@ -62,6 +62,7 @@ strong{font-weight:650}
 .nav{position:fixed;z-index:30;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--surface) 66%,transparent);backdrop-filter:saturate(1.8) blur(24px);-webkit-backdrop-filter:saturate(1.8) blur(24px);border-top:1px solid color-mix(in srgb,var(--text) 9%,transparent)}
 .nav button{position:relative;display:grid;justify-items:center;gap:2px;padding:6px 0 4px;font-size:11px;font-weight:550;color:var(--muted);border-radius:14px;min-height:50px}
 .nav button[aria-current=page]{color:var(--accent)}
+.nav .navmore{display:none}.nav .navx{display:contents}
 .nav .dot{position:absolute;top:5px;left:calc(50% + 8px);min-width:8px;height:8px;border-radius:8px;background:var(--warn-fill);border:2px solid var(--surface);box-sizing:content-box}
 
 /* primitives */
@@ -182,6 +183,12 @@ input[type=date].in{width:auto;max-width:150px}
 .pay.paid .nm b,.pay.paid .am{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
 .pay.late .nm small{color:var(--danger);font-weight:600}
 .pay.inflow{cursor:default}
+.cal .pay .day{display:none}.cal-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:14px;padding:7px 10px;border-radius:10px;background:color-mix(in srgb,var(--text) 5%,transparent);font-size:13px}
+.cal-h b{font-weight:650}.cal-h span{color:var(--text-2);white-space:nowrap}.cal-h span.neg{color:var(--danger);font-weight:650}.cal-h.today{background:color-mix(in srgb,var(--accent) 16%,transparent)}.cal-h.late{background:color-mix(in srgb,var(--danger-fill) 14%,transparent)}.cal-h.late b{color:var(--danger)}.cal-h.past b{color:var(--muted)}
+.cal-h+.pay{border-top:0}.cal .h{flex-wrap:wrap;gap:2px 10px}.cal .hero-sum{margin-top:0}.cal .hero-sum>div{min-width:0;overflow-wrap:anywhere}.cal .hero-sum+.note{margin-top:8px}
+.phist{margin:14px 0 4px;padding-top:12px;border-top:1px solid var(--line)}.ph-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font-weight:650;font-size:14px;margin-bottom:6px}.ph-h small{font-weight:400;color:var(--muted);font-size:12px}
+.ph-r{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(40px,1fr) auto;align-items:center;gap:10px;padding:6px 0;font-size:13px;border-top:1px solid var(--line)}.ph-r:first-of-type{border-top:0}.ph-r small{color:var(--muted);font-size:11.5px}.ph-r i{height:6px;border-radius:3px;background:color-mix(in srgb,var(--text) 8%,transparent);overflow:hidden}.ph-r i b{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.ph-r .num{text-align:right;font-weight:650;white-space:nowrap}.ph-r .num small{display:block;font-weight:600}.ph-r .num small.up{color:var(--danger)}.ph-r .num small.dn{color:var(--accent)}
 div.pay{cursor:default}
 .pay .ckl{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:0 -9px;cursor:pointer}
 .payb{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:12px;border-radius:10px;text-align:left}
@@ -503,6 +510,9 @@ button.card.plan{display:block;width:100%;text-align:left}
   .nav button{display:flex;align-items:center;gap:8px;padding:0 12px;min-height:38px;font-size:14px;border-radius:12px}
   .nav button[aria-current=page]{background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--text)}
   .nav svg{display:none}
+  .nav .navmore{display:flex}.nav .navmore svg{display:block;opacity:.7}
+  .nav .navx{display:none;position:absolute;top:calc(100% + 6px);right:0;min-width:190px;padding:6px;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:0 18px 40px -18px rgba(0,0,0,.5)}
+  .nav.open .navx{display:grid;gap:2px}.nav .navx button{justify-content:flex-start;width:100%}
   .nav .dot{top:6px;left:auto;right:6px;border-color:transparent}
   .toast{bottom:32px}
 }
@@ -512,7 +522,7 @@ button.card.plan{display:block;width:100%;text-align:left}
 :root{
   --r:26px; --r-s:16px;
   --h-start:#17795C; --h-transakcje:#1F6FD1; --h-historia:#5B4BD6; --h-budzet:#5C7700; --h-potrzeby:#C2317F;
-  --h-dlugi:#C4560F; --h-cele:#0B7F93; --h-inwestycje:#8E3BC9; --h-neutral:#3A3935;
+  --h-dlugi:#C4560F; --h-platnosci:#8A6400; --h-cele:#0B7F93; --h-inwestycje:#8E3BC9; --h-neutral:#3A3935;
 }
 [data-theme=dark]{
   --bg:#08080A; --surface:#141416; --surface-2:#1F1F23; --line:#27272C;
@@ -521,7 +531,7 @@ button.card.plan{display:block;width:100%;text-align:left}
   --danger:#FF7B6E; --danger-fill:#F0584A; --danger-soft:#3A1512;
   --shadow:inset 0 0 0 1px rgba(255,255,255,.055);
   --h-start:#7CE8B5; --h-transakcje:#6FB2FF; --h-historia:#9D97FF; --h-budzet:#C9F25E; --h-potrzeby:#FF8FCB;
-  --h-dlugi:#FFA066; --h-cele:#5FD9F0; --h-inwestycje:#D793FF; --h-neutral:#E8E8EA;
+  --h-dlugi:#FFA066; --h-platnosci:#FFD166; --h-cele:#5FD9F0; --h-inwestycje:#D793FF; --h-neutral:#E8E8EA;
 }
 html{--accent:var(--h-start)}
 html[data-tab=transakcje]{--accent:var(--h-transakcje)}
@@ -529,6 +539,7 @@ html[data-tab=historia]{--accent:var(--h-historia)}
 html[data-tab=budzet]{--accent:var(--h-budzet)}
 html[data-tab=potrzeby]{--accent:var(--h-potrzeby)}
 html[data-tab=dlugi]{--accent:var(--h-dlugi)}
+html[data-tab=platnosci]{--accent:var(--h-platnosci)}
 html[data-tab=cele]{--accent:var(--h-cele)}
 html[data-tab=inwestycje]{--accent:var(--h-inwestycje)}
 html[data-tab=ustawienia],html[data-tab=powiadomienia]{--accent:var(--h-neutral)}
@@ -579,7 +590,7 @@ dialog{border-radius:30px 30px 0 0;box-shadow:inset 0 0 0 1px color-mix(in srgb,
 .toast{border-radius:99px;padding:12px 18px}
 /* nawigacja: pływająca szklana pigułka; ikony w kolorach zakładek, aktywna z podpisem i poświatą */
 .nav button[data-tab=start]{--tc:var(--h-start)}.nav button[data-tab=transakcje]{--tc:var(--h-transakcje)}.nav button[data-tab=historia]{--tc:var(--h-historia)}.nav button[data-tab=budzet]{--tc:var(--h-budzet)}
-.nav button[data-tab=potrzeby]{--tc:var(--h-potrzeby)}.nav button[data-tab=dlugi]{--tc:var(--h-dlugi)}.nav button[data-tab=cele]{--tc:var(--h-cele)}.nav button[data-tab=inwestycje]{--tc:var(--h-inwestycje)}
+.nav button[data-tab=potrzeby]{--tc:var(--h-potrzeby)}.nav button[data-tab=dlugi]{--tc:var(--h-dlugi)}.nav button[data-tab=platnosci]{--tc:var(--h-platnosci)}.nav button[data-tab=cele]{--tc:var(--h-cele)}.nav button[data-tab=inwestycje]{--tc:var(--h-inwestycje)}
 @media (max-width:1099.98px){
   .app{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
   .nav{left:50%;right:auto;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100% - 20px),480px);display:flex;gap:0;padding:4px 15px;border:0;border-radius:30px;overflow:hidden;
@@ -746,8 +757,7 @@ details.cat summary.bc{display:flex;align-items:center;gap:14px;padding:14px 0}
 .hbal.row{flex:1 0 100%;margin-top:2px;padding:6px 12px;border-radius:14px;background:color-mix(in srgb,var(--accent) 9%,transparent);justify-content:space-between}
 .hdr{flex-wrap:wrap}
 @media (min-width:1100px){.hbal.row{display:none}}
-@media (min-width:1300px){.hbal.in{display:flex;margin-right:10px;padding:5px 12px;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,transparent)}}
-@media (min-width:1100px) and (max-width:1299.98px){.hbal.in{display:flex;margin-right:6px}.hbal.in span:nth-child(3){display:none}}
+@media (min-width:1100px){.hbal.in{display:flex;margin-right:8px;padding:5px 12px;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,transparent)}.hbal.in span:nth-child(3),.hbal.in span:nth-child(1){display:none}}
 .lim-add{display:inline-block;margin-top:3px;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:650;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .flow{display:flex;height:14px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--text) 10%,transparent);gap:2px}
 .flow i{display:block;min-width:3px}
@@ -855,11 +865,13 @@ const ICON={
   home:'<path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/>',
   inv:'<path d="M3.5 20h17"/><path d="m4.5 15.5 4.5-4.5 3.5 3.5 7-8"/><path d="M15.5 6.5h4v4"/>',
   budget:'<rect x="3" y="5.5" width="18" height="14" rx="3"/><path d="M3 10h18M15.5 15h2.5"/>',
+  cal:'<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/>',
   debt:'<path d="m3 7 6 6 4-4 8 8"/><path d="M21 11v6h-6"/>',
   goal:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>',
   set:'<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  dn:'<path d="m6 9.5 6 6 6-6"/>',
   l:'<path d="m14.5 6-6 6 6 6"/>',r:'<path d="m9.5 6 6 6-6 6"/>',
   up:'<path d="m6 14.5 6-6 6 6"/>',down:'<path d="m6 9.5 6 6 6-6"/>',
   x:'<path d="M6 6l12 12M18 6 6 18"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
@@ -1492,7 +1504,7 @@ function cloudCard(){
 }
 
 /* ---------- widok: nagłówek, nawigacja ---------- */
-const TABS=[['start','Start','home'],['transakcje','Transakcje','tx'],['historia','Historia','hist'],['budzet','Budżet','budget'],['potrzeby','Potrzeby','need'],['dlugi','Długi','debt'],['cele','Cele','goal'],['inwestycje','Inwestycje','inv']];
+const TABS=[['start','Start','home'],['platnosci','Płatności','cal'],['budzet','Budżet','budget'],['historia','Historia','hist'],['dlugi','Długi','debt'],['transakcje','Transakcje','tx'],['cele','Cele','goal'],['inwestycje','Inwestycje','inv'],['potrzeby','Potrzeby','need']];
 function balChip(cls){
   const c=U.tab==='start'?null:cashNow();if(!c)return'';
   return`<button class="hbal ${cls}" data-act="tab" data-tab="start" aria-label="Zostało ${zl(c.bal,0)}, do wydania w tym okresie ${zl(c.period,0)}"><span><small>na koncie</small><b class="num">${zl(c.bal,0)}</b></span><span><small>do wydania w okresie</small><b class="num" ${c.period<0?'style="color:var(--danger)"':''}>${zl(c.period,0)}</b></span>${c.n>1?`<span><small>razem na kontach</small><b class="num">${zl(c.total,0)}</b></span>`:''}</button>`;
@@ -1510,7 +1522,9 @@ function headerHTML(){
     <button class="ib" data-act="tab" data-tab="ustawienia" aria-label="Ustawienia" ${U.tab==='ustawienia'?'style="color:var(--accent)"':''}>${ico('set')}</button></div>${balChip('row')}`;
 }
 function navHTML(){
-  return TABS.map(([id,l,ic])=>`<button data-act="tab" data-tab="${id}" ${U.tab===id?'aria-current="page"':''}>${ico(ic)}<span>${l}</span></button>`).join('');
+  /* Pięć pierwszych zakładek to codzienna praca; reszta na komputerze chowa się pod „Więcej” (na telefonie pasek się przewija). */
+  const b=([id,l,ic])=>`<button data-act="tab" data-tab="${id}" ${U.tab===id?'aria-current="page"':''}>${ico(ic)}<span>${l}</span></button>`,ex=TABS.slice(5),cur=ex.find(t=>t[0]===U.tab);
+  return TABS.slice(0,5).map(b).join('')+`<button class="navmore" data-act="navMore" aria-haspopup="true" ${cur?'aria-current="page"':''}><span>${cur?cur[1]:'Więcej'}</span>${ico('dn',16)}</button><div class="navx">${ex.map(b).join('')}</div>`;
 }
 
 /* ---------- widok: roadmapa ---------- */
@@ -1840,13 +1854,62 @@ function paymentsCard(ym){
     <div>${ps.map(p=>payRow(p,ym)).join('')}</div>
     <div class="meta" style="margin-top:10px">Kratka oznacza zapłacone. Stuknij pozycję, żeby zmienić nazwę, kwotę albo termin${noDay?' — te bez daty są na końcu listy':''}.</div></section>`;
 }
-/* Start: tylko to, co zaległe i co wypada w najbliższych 7 dniach (z wpływami); pełna lista jest w Długach. */
+/* Start: tylko to, co zaległe i co wypada w najbliższych 7 dniach (z wpływami); pełna lista i kalendarz są w zakładce Płatności. */
 function urgentCard(){
   const ym=ymNow(),ps=payments(ym),un=ps.filter(p=>!p.inflow&&!p.paid),soon=ps.filter(p=>p.date&&!p.paid&&(p.inflow?p.inDays>=0&&p.inDays<=7:p.late||p.inDays<=7)),out=soon.filter(p=>!p.inflow),nod=un.filter(p=>!p.date).length;
   if(!ps.some(p=>!p.inflow))return'';
   return`<section class="card" id="pilne"><div class="h"><span>Płatności na 7 dni</span><small style="white-space:nowrap">${out.length?`${out.length} · ${zl(sum(out,p=>p.amount),0)}`:''}</small></div>
     ${soon.length?`<div>${soon.map(p=>payRow(p,ym)).join('')}</div>`:`<div class="empty">${un.length?'Nic do zapłacenia w najbliższych 7 dniach.':'Wszystko w tym okresie zapłacone.'}</div>`}
-    ${un.length?`<div class="impsum"><span>Do zapłacenia w okresie: ${un.length}${nod?` · ${nod} bez terminu`:''}</span><button class="link" data-act="tab" data-tab="dlugi">wszystkie płatności</button></div>`:''}</section>`;
+    ${un.length?`<div class="impsum"><span>Do zapłacenia w okresie: ${un.length}${nod?` · ${nod} bez terminu`:''}</span><button class="link" data-act="tab" data-tab="platnosci">wszystkie płatności</button></div>`:''}</section>`;
+}
+/* ---------- widok: Płatności — kalendarz okresu z saldem konta po każdym dniu ----------
+   Saldo po dniu = konto do wydatków − zaplanowane płatności (te same, co w „Do zapłacenia”) + wpływy z dat po dziś.
+   Zaległe liczą się tak, jakby schodziły dziś. Pozycje bez terminu nie mają dnia, więc są osobno; po ich odjęciu
+   wychodzi dokładnie „Do wydania” ze Startu. Codzienne wydatki (limity) nie są tu odejmowane. */
+const payCounts=p=>!p.inflow&&!p.paid&&/^(d|i|jar):/.test(p.key);
+function payCal(ym){
+  const cur=ym===ymNow(),ps=payments(ym),td=today(),cn=cur?cashNow():null,dated=ps.filter(p=>p.date),late=cur?dated.filter(p=>p.late):[];
+  let bal=cn?r2(cn.bal-sum(late.filter(payCounts),p=>p.amount)):null,min=null;
+  const days=[...new Set(dated.filter(p=>!late.includes(p)).map(p=>p.date))].sort().map(d=>{
+    const rows=dated.filter(p=>p.date===d&&!late.includes(p));let show=null;
+    if(cn&&d>=td){bal=r2(bal+sum(rows.filter(p=>p.inflow&&d>td),p=>p.amount)-sum(rows.filter(payCounts),p=>p.amount));show=bal;if(!min||bal<min.v)min={v:bal,d}}
+    return{d,rows,show}});
+  const nod=ps.filter(p=>!p.date&&!p.inflow),end=cn?r2(bal-sum(nod.filter(payCounts),p=>p.amount)):null;
+  return{ps,cn,late,days,nod,min,end,td};
+}
+function vPlatnosci(){
+  const ym=U.ym,c=payCal(ym),{ps,cn,late,days,nod,min,td}=c,out=ps.filter(p=>!p.inflow),paid=out.filter(p=>p.paid),nodUn=nod.filter(p=>!p.paid);
+  if(!out.length)return`<div class="cols one"><section class="card"><div class="h">Płatności</div><div class="empty">Tu pojawi się kalendarz rat i opłat stałych. Dodaj długi w zakładce Długi, a opłaty stałe w Budżecie.</div></section></div>`;
+  const nextIn=cn&&min&&min.v<0?ps.find(p=>p.inflow&&p.date>min.d):null;
+  const head=(t,r,cls)=>`<div class="cal-h ${cls||''}"><b>${t}</b>${r||''}</div>`;
+  return`<div class="cols"><div class="col"><section class="card cal" id="kalendarz"><div class="h"><span>Kalendarz</span><small style="white-space:nowrap">${paid.length} z ${out.length} · do zapłacenia ${zl(payDue(ps),0)}</small></div>
+    ${cn?`<div class="hero-sum"><div><small>na koncie dziś</small><b class="num">${zl(cn.bal,0)}</b></div><div><small>najmniej będzie</small><b class="num" ${min&&min.v<0?'style="color:var(--danger)"':''}>${min?zl(min.v,0):'—'}</b>${min?`<small>${dLabel(min.d)}</small>`:''}</div><div><small>na koniec okresu</small><b class="num" ${cn.period<0?'style="color:var(--danger)"':''}>${zl(cn.period,0)}</b></div></div>
+    ${min&&min.v<-0.5?`<div class="note warn">${dLabel(min.d)} na koncie zabraknie ${zl(-min.v,0)} na zaplanowane płatności${nextIn?` — najbliższy wpływ jest ${dLabel(nextIn.date)}`:''}. Przesuń termin albo przelej pieniądze wcześniej.</div>`:min?`<div class="note">Pieniędzy starcza na każdy termin z datą. Najmniej będzie ${dLabel(min.d)}: ${zl(min.v,0)}.</div>`:''}`:''}
+    ${late.length?head('Zaległe',`<span class="num">${zl(sum(late,p=>p.amount),0)}</span>`,'late')+late.map(p=>payRow(p,ym)).join(''):''}
+    ${days.map(x=>head(dLabel(x.d)+(x.d===td?' · dziś':''),x.show!=null?`<span class="num ${x.show<0?'neg':''}">saldo po: ${zl(x.show,0)}</span>`:'',x.d===td?'today':x.d<td?'past':'')+x.rows.map(p=>payRow(p,ym)).join('')).join('')}
+    ${!late.length&&!days.length?'<div class="empty">Żadna płatność w tym okresie nie ma jeszcze terminu.</div>':''}
+    <div class="meta" style="margin-top:10px">Kratka oznacza zapłacone. Stuknij pozycję, żeby zmienić kwotę albo termin i zobaczyć jej historię.${cn?' „Saldo po” to konto do wydatków po płatnościach i wpływach z tego dnia — bez codziennych wydatków.':''}</div></section></div>
+  <div class="col">${nod.length?`<section class="card cal" id="bezterminu"><div class="h"><span>Bez terminu</span><small style="white-space:nowrap">${nodUn.length?`${nodUn.length} · ${zl(sum(nodUn.filter(payCounts),p=>p.amount),0)}`:'zapłacone'}</small></div>
+    ${nodUn.length?`<p class="sub" style="margin-top:0">Te płatności nie mają dnia, więc nie trafiają do kalendarza ani do salda dzień po dniu. Wpisz dni raz — zostaną na kolejne okresy.</p><div class="btns" style="margin-bottom:6px"><button class="btn sm primary" data-act="payDays">Uzupełnij terminy</button></div>`:''}
+    ${nod.map(p=>payRow(p,ym)).join('')}</section>`:''}</div></div>`;
+}
+/* Historia jednej płatności: ostatnie 12 okresów, w których była zapłacona. */
+function payHist(key,ym){
+  const k=key.split(':')[0],id=key.slice(k.length+1),out=[];
+  for(let i=11;i>=0;i--){const y=ymAdd(ym,-i),m=S.months[y];let a=null,d='';
+    if(k==='i'){const ls=S.ledger.filter(l=>l.fx===id&&perOf(l.date)===y);if(m&&m.fixed&&m.fixed[id]!=null)a=m.fixed[id];else if(m&&m.paid&&m.paid[id]){const it=item(id);a=it?itemAmt(it,y):null}if(ls.length)d=ls[ls.length-1].date}
+    else if(k==='d'){const e=rataEv(id,y);if(e){a=e.amount;d=e.date}}
+    else if(k==='jar'){const e=S.goalEvents.find(e=>e.goal==='jar'&&e.auto&&e.ym===y);if(e){a=e.amount;d=e.date}}
+    else if(k==='r'){const e=S.reservePays.find(e=>e.item===id&&e.ym===y);if(e){a=e.amount;d=e.date||''}}
+    if(a!=null)out.push({ym:y,amount:a,date:d})}
+  return out;
+}
+function payHistHTML(key,ym){
+  const h=payHist(key,ym);if(!['i','d','jar','r'].includes(key.split(':')[0]))return'';
+  if(!h.length)return`<div class="phist"><div class="ph-h">Historia tej płatności</div><div class="meta" style="margin-top:0">Jeszcze nie była odhaczona w żadnym okresie.</div></div>`;
+  const avg=sum(h,x=>x.amount)/h.length,mx=Math.max(...h.map(x=>x.amount))||1;
+  return`<div class="phist"><div class="ph-h"><span>Historia tej płatności</span><small>średnio ${zl(avg,0)} · razem ${zl(sum(h,x=>x.amount),0)} w ${h.length} ${plural(h.length,'okresie','okresach','okresach')}</small></div>
+    ${[...h].reverse().map((x,i,a)=>{const pv=a[i+1],df=pv?r2(x.amount-pv.amount):0;return`<div class="ph-r"><span>${perLabel(x.ym)}${x.date?`<small> · zapłacono ${dLabel(x.date)}</small>`:''}</span><i><b style="width:${Math.max(3,x.amount/mx*100)}%"></b></i><span class="num">${zl(x.amount)}${Math.abs(df)>0.5?`<small class="${df>0?'up':'dn'}">${df>0?'+':'−'}${zl(Math.abs(df),0)}</small>`:''}</span></div>`}).join('')}</div>`;
 }
 function setupCard(){
   const st=S.settings,steps=[
@@ -2034,12 +2097,12 @@ function debtChartCard(){
     <div class="meta">${U.scope==='lawina'?'Długi z ratami, bez hipoteki i pożyczki od rodziny.':'Wszystkie zobowiązania łącznie z hipoteką i pożyczką od rodziny.'}</div></section>`;
 }
 function vDlugi(){
-  if(!S.debts.length)return`<div class="cols one"><section class="card"><div class="h">Długi</div><p class="sub" style="margin-top:0">Dodaj zobowiązania — saldo, oprocentowanie i ratę — a dostaniesz kolejność spłaty metodą lawiny, prognozę i listę płatności z checkboxami.</p><div class="btns"><button class="btn primary" data-act="debtAdd">+ Dodaj dług</button></div></section>${paymentsCard(U.ym)}${cardCard(U.ym)}</div>`;
+  if(!S.debts.length)return`<div class="cols one"><section class="card"><div class="h">Długi</div><p class="sub" style="margin-top:0">Dodaj zobowiązania — saldo, oprocentowanie i ratę — a dostaniesz kolejność spłaty metodą lawiny, prognozę i listę płatności z checkboxami.</p><div class="btns"><button class="btn primary" data-act="debtAdd">+ Dodaj dług</button></div></section>${cardCard(U.ym)}</div>`;
   const tg=target(),law=sum(S.debts.filter(d=>d.payment>0&&!d.mortgage),d=>d.balance),all=sum(S.debts,d=>d.balance);
   return`<div class="cols"><div class="col">
     <section class="card"><div class="h">Do spłaty bez hipoteki</div><div class="big">${fmt(all-sum(S.debts.filter(d=>d.mortgage),d=>d.balance))}<small> zł</small></div>
       <div class="sub">w tym z ratami ${zl(law)} · z hipoteką łącznie ${zl(all)}</div><div class="meta">Raty w ${wOk('miesiącu','okresie')}: ${zl(ratySum(U.ym))}</div></section>
-    ${paymentsCard(U.ym)}${cardCard(U.ym)}${simCard()}${debtChartCard()}</div>
+    ${cardCard(U.ym)}${simCard()}${debtChartCard()}</div>
   <div class="col">${S.debts.map((d,i)=>debtCard(d,i,tg)).join('')}</div></div>`;
 }
 
@@ -2281,7 +2344,8 @@ const catOpts=()=>S.categories.map(c=>[c.id,c.name]);
 const done=()=>{save();render()};
 const ACT={
   hintClose(){U.hint=false;render()},
-  tab(d){if(d.tab!=='start')U.hint=false;U.tab=d.tab;history.replaceState(null,'','#'+d.tab);render();scrollTo(0,0)},
+  navMore(){$('#nav').classList.toggle('open')},
+  tab(d){$('#nav').classList.remove('open');if(d.tab!=='start')U.hint=false;U.tab=d.tab;history.replaceState(null,'','#'+d.tab);render();scrollTo(0,0)},
   month(d){U.ym=ymAdd(U.ym,+d.d);U.q.date=null;render()},
   monthNow(){U.ym=ymNow();U.q.date=null;render()},
   theme(){S.settings.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';save(false);render()},
@@ -2544,6 +2608,14 @@ const ACT={
   evDel(d){confirmSheet('Usunąć wpis?','Saldo długu wróci do stanu sprzed tej wpłaty.','Usuń wpis',()=>delDebtEvent(d.id))},
   /* Okno pozycji z Płatności: nazwa, kwota, termin. Zmiana trafia do źródła (dług, pozycja budżetu, słoik), więc widać ją wszędzie;
      „tylko tego okresu” zapisuje się w months[ym].due i nie rusza planu na kolejne okresy. */
+  payDays(){
+    const ym=ymNow(),l=payments(ym).filter(p=>!p.date&&!p.inflow&&/^(d|i|r|jar):/.test(p.key));
+    if(!l.length){toast('Wszystkie płatności mają już termin');return}
+    sheet({title:'Uzupełnij terminy',desc:'Wpisz dzień miesiąca, w którym zwykle płacisz. Puste pola zostają bez terminu. Dzień zapisuje się na stałe — zmienisz go, stukając płatność.',
+      fields:l.map((p,i)=>({k:'p'+i,label:`${p.name} · ${zl(p.amount,0)}`,type:'num',min:1,max:31,half:1,ph:'dzień'})),submit:'Zapisz terminy',
+      onSubmit(v){let n=0;l.forEach((p,i)=>{const day=v['p'+i];if(!day)return;const k=p.key.split(':')[0],id=p.key.slice(k.length+1),src=k==='d'?debt(id):k==='jar'?S.goals.jar:item(id);if(src){src.day=day;n++}});
+        if(n)setTimeout(()=>toast(`Zapisano ${n} ${plural(n,'termin','terminy','terminów')}`),60)}});
+  },
   payEdit(d){
     const ym=validYM(d.ym)?d.ym:ymNow(),key=String(d.key||''),k=key.split(':')[0],id=key.slice(k.length+1),p=payments(ym).find(x=>x.key===key);if(!p)return;
     if(k==='in'){if(S.settings.incomes.some(x=>x.id===id))ACT.incEdit({id});return}
@@ -2559,7 +2631,7 @@ const ACT={
       {k:'date',label:'Termin',type:'date',value:p.date||'',half:1},
       ...(k==='rec'?[{k:'days',label:'Powtarza się co ile dni',type:'num',value:p.rec,min:1,max:400,req:1}]:[]),
       ...(canPerm?[{k:'scope',label:'Zmiana kwoty i terminu dotyczy',type:'select',opts:[['all','tego okresu i kolejnych'],['one','tylko tego okresu']],value:o.amount!=null||o.date?'one':'all'}]:[])],
-      extra:k==='d'||k==='i'||k==='r'?`<div class="btns"><button type="button" class="btn sm ghost" data-act="${k==='d'?'debtEdit':'itemEdit'}" data-id="${id}">Wszystkie ustawienia</button></div>`:'',
+      extra:payHistHTML(key,ym)+(k==='d'||k==='i'||k==='r'?`<div class="btns"><button type="button" class="btn sm ghost" data-act="${k==='d'?'debtEdit':'itemEdit'}" data-id="${id}">Wszystkie ustawienia</button></div>`:''),
       onSubmit(v){
         const one=!canPerm||v.scope==='one',du=m.due=m.due||{},ov=Object.assign({},du[key]);
         const amtCh=!lock&&(Math.abs(v.amount-p.amount)>0.004||(!one&&o.amount!=null)),dateCh=(v.date||'')!==(p.date||'')||(!one&&!!o.date);
@@ -2976,7 +3048,7 @@ const CHG={
 };
 
 /* ---------- zdarzenia ---------- */
-document.addEventListener('click',e=>{
+document.addEventListener('click',e=>{if(!e.target.closest('.navmore'))$('#nav').classList.remove('open');
   if(e.target.id==='sheet'){e.target.close();return}
   const el=e.target.closest('[data-act]');if(!el||el.disabled)return;
   const fn=ACT[el.dataset.act];if(fn)fn(el.dataset,el);
@@ -3766,7 +3838,7 @@ function notifs(){
   const out=[],td=today(),now=ymNow();
   for(const n of S.needs){const s=needStat(n),lead=n.lead||5;
     if(s.left!=null&&s.left<=lead)out.push({tone:s.left<=1?'bad':'warn',t:s.left<0?`${n.name} powinien się już skończyć`:`${n.name} skończy się za ok. ${s.left} ${plural(s.left,'dzień','dni','dni')}`,d:`Zamów teraz, żeby był na czas (dostawa: ${lead} dni).`,act:'tab',tab:'potrzeby'})}
-  for(const p of payments(now))if(!p.inflow&&!p.paid&&p.date){if(p.late)out.push({pay:1,tone:'bad',t:`${p.name} — po terminie`,d:`${zl(p.amount)} · termin ${dLabel(p.date)}`,act:'tab',tab:'start'});else if(p.inDays!=null&&p.inDays<=3)out.push({pay:1,tone:'warn',t:`${p.name} — ${p.inDays===0?'dziś':p.inDays===1?'jutro':`za ${p.inDays} dni`}`,d:zl(p.amount),act:'tab',tab:'start'})}
+  for(const p of payments(now))if(!p.inflow&&!p.paid&&p.date){if(p.late)out.push({pay:1,tone:'bad',t:`${p.name} — po terminie`,d:`${zl(p.amount)} · termin ${dLabel(p.date)}`,act:'tab',tab:'platnosci'});else if(p.inDays!=null&&p.inDays<=3)out.push({pay:1,tone:'warn',t:`${p.name} — ${p.inDays===0?'dziś':p.inDays===1?'jutro':`za ${p.inDays} dni`}`,d:zl(p.amount),act:'tab',tab:'platnosci'})}
   for(const a of S.accounts){const st=accStat(a);if(st.penEst>0)out.push({tone:'bad',t:`${a.name}: rosną odsetki karne`,d:`szacunek ok. ${zl(st.penEst)} — rata po terminie`,act:'tab',tab:'ustawienia'})}
   const q=S.ledger.filter(l=>l.q).length+S.quarantine.length;if(q)out.push({tone:'info',t:`${q} ${plural(q,'operacja','operacje','operacji')} do sprawdzenia`,d:'niejasne przelewy i pobrania — oznaczone na bursztynowo',act:'verGo',f:'q'});
   const sf=surplusInfo(now).free;if(sf>0.5)out.push({tone:'warn',t:`Nadwyżka do rozdysponowania: ${zl(sf,0)}`,d:'zapisz ją jako nadpłatę długu albo wpłatę na cel',act:'tab',tab:'budzet'});
@@ -3963,7 +4035,7 @@ function splitOpen(d){
 }
 
 /* ---------- render ---------- */
-const VIEWS={start:vStart,transakcje:vTransakcje,historia:vHistoria,budzet:vBudzet,potrzeby:vPotrzeby,powiadomienia:vPowiadomienia,dlugi:vDlugi,cele:vCele,inwestycje:vInwestycje,ustawienia:vUstawienia};
+const VIEWS={start:vStart,platnosci:vPlatnosci,transakcje:vTransakcje,historia:vHistoria,budzet:vBudzet,potrzeby:vPotrzeby,powiadomienia:vPowiadomienia,dlugi:vDlugi,cele:vCele,inwestycje:vInwestycje,ustawienia:vUstawienia};
 function applyTheme(){
   const t=S.settings.theme,dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme=dark?'dark':'light';

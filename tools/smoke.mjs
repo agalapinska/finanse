@@ -186,8 +186,9 @@ ok(Object.values(r).every(Boolean),'inwestycje (pozycja, pula, rozdzielenie, wyc
 /* Płatności: wszystkie koszty stałe na liście, stuknięcie = edycja (nazwa, kwota, termin), kratka = zapłacone */
 r=await page.evaluate(async()=>{
   const res={},ym=ymNow(),nx=ymAdd(ym,1),wait=ms=>new Promise(r=>setTimeout(r,ms)),q=s=>document.querySelector(s),c0=S.categories[0].id,pay=k=>payments(ym).find(x=>x.key===k);
-  S.items.push({id:'pt1',cat:c0,name:'Internet test',amount:60,type:'fix',day:null,note:''});U.tab='dlugi';U.ym=ym;render();
+  S.items.push({id:'pt1',cat:c0,name:'Internet test',amount:60,type:'fix',day:null,note:''});U.tab='platnosci';U.ym=ym;render();
   res.listed=!!pay('i:pt1')&&!pay('i:pt1').date&&!!q('.payb[data-key="i:pt1"]');
+  {const pc0=payCal(ym),cn0=cashNow();res.cal=!!q('#kalendarz')&&!!q('#bezterminu')&&(!cn0||Math.abs(pc0.end-cn0.period)<0.01)&&payHist('i:pt1',ym).length===0;ACT.payDays();const fl=[...q('#sheet form').elements].find(e=>e.name&&/^p\d+$/.test(e.name)&&q(`label[for="${e.id}"]`).textContent.includes('Internet test'));fl.value='12';q('#sheet form').requestSubmit();res.days=S.items.find(i=>i.id==='pt1').day===12&&pay('i:pt1').date===perDate(ym,12);S.items.find(i=>i.id==='pt1').day=null;render()}
   q('.payb[data-key="i:pt1"]').click();let f=q('#sheet form');res.sheet=q('#sheet').open&&f.name.value==='Internet test'&&!pay('i:pt1').paid;
   f.name.value='Internet dom';f.amount.value='75';f.date.value=perDate(ym,15);f.requestSubmit();
   const it=item('pt1');res.perm=it.name==='Internet dom'&&it.amount===75&&it.day===15&&budget(ym).cats.find(c=>c.id===c0).rows.some(x=>x.it.id==='pt1'&&x.plan===75);
