@@ -242,7 +242,7 @@ ok(Object.values(r).every(Boolean),'podział kwoty: Historia i lista (reszta lic
 await page.evaluate(()=>{localStorage.clear();location.hash='start'});await page.reload();
 ok(/pierwsze kroki/i.test(await page.innerText('#view')),'pusta aplikacja startuje');
 /* kolejne urządzenie: link z kodem zamiast przepisywania tokenu (repozytorium udawane w pamięci) */
-{const TOK='github_pat_TESTOWY_0123456789abcdefghijABCDEFGHIJ0123456789abcdefghijABCDEFGHIJ0123456789abcdefghi';let file=null,puts=0;
+{let TOK='github_pat_TESTOWY_0123456789abcdefghijABCDEFGHIJ0123456789abcdefghijABCDEFGHIJ0123456789abcdefghi';let file=null,puts=0;
   const dev=async()=>{const c=await b.newContext({viewport:{width:390,height:844}});
     await c.route('https://api.github.com/**',route=>{const q=route.request();
       if(q.headers().authorization!=='Bearer '+TOK)return route.fulfill({status:401,body:'{}'});
@@ -268,6 +268,17 @@ ok(/pierwsze kroki/i.test(await page.innerText('#view')),'pusta aplikacja startu
   const wait=await B.evaluate(async()=>{const ix=await (await fetch('sync/index.json')).json();if(!(ix.updates||[]).length)return true;await syncEnable();await syncCheck();return S.sync.last===''&&SY.wait===ix.updates.slice().sort()[0]});
   ok(/^[A-HJ-NP-Z2-9]{4} [A-HJ-NP-Z2-9]{4}$/.test(pin)&&!link.includes('github_pat')&&!link.includes('ktos')&&shown&&clean&&bad&&got===at&&puts===1,'kolejne urządzenie: link + kod (bez jawnego tokenu, zły kod odrzucony, dane pobrane, nic nie nadpisane)');
   ok(lone&&wait,'paczki od Claude: urządzenie bez klucza czeka na inne, gdy dane są synchronizowane; samodzielne idzie dalej');
+  /* token wygasł: wymiana samego tokenu, bez hasła i bez rozłączania */
+  {const OLD=TOK,key=await A.evaluate(()=>CLOUD.key);TOK=OLD.replace('TESTOWY','NOWSZY_');await A.keyboard.press('Escape');
+    await A.evaluate(async()=>{if($('#sheet').open)$('#sheet').close();S.expenses.push({id:'t2',ts:2,date:today(),amount:7,cat:S.categories[0].id,note:'po wygaśnięciu'});save();await cloudSync(true);U.tab='ustawienia';render()});
+    await A.waitForFunction(()=>/token/.test(CL.err)&&!CL.busy,null,{timeout:20000});await A.evaluate(()=>{U.tab='ustawienia';render()});
+    const hint=await A.evaluate(()=>[...document.querySelectorAll('#view .note.warn')].some(n=>/Zmień token/.test(n.textContent))&&!!$('#view .btn.primary[data-act=cloudToken]')),before=puts;
+    await A.click('[data-act=cloudToken]');await A.fill('#f_token','github_pat_ZLY');await A.click('#sheet button[type=submit]');await A.waitForSelector('#sheet .fld[data-k=token] .e');
+    const kept=await A.evaluate(o=>CLOUD.token===o&&$('#sheet').open&&JSON.parse(localStorage.getItem('finanse-domowe-v1-chmura')).token===o,OLD);
+    await A.fill('#f_token',TOK);await A.click('#sheet button[type=submit]');
+    await A.waitForFunction(()=>!$('#sheet').open&&!CL.err&&!cloudDirty(),null,{timeout:20000});
+    const now=await A.evaluate(()=>JSON.parse(localStorage.getItem('finanse-domowe-v1-chmura')));
+    ok(hint&&kept&&now.token===TOK&&now.key===key&&puts===before+1,'wygasły token: podpowiedź w Ustawieniach, zły token odrzucony, nowy zapisany bez hasła (klucz bez zmian), zaległe zmiany wysłane')}
   await A.context().close();await B.context().close()}
 ok(!errs.length,'konsola bez błędów'+(errs.length?': '+errs.join(' | '):''));
 await b.close();srv.close();process.exit(fail?1:0);

@@ -201,6 +201,8 @@ Dwukierunkowa, między urządzeniami użytkowniczki (`CLOUD`, `cloudSync()`). Ca
 - Nieudane odszyfrowanie nigdy nie może kończyć się zapisem do repozytorium.
 - `save(false)` nie zmienia `updatedAt`, więc nie wyzwala wysyłki. Formularz, który nie powinien oznaczać danych jako zmienione, musi zwrócić `false` z `onSubmit` i zamknąć się sam.
 
+- Token GitHuba wygasa (błąd `token jest nieważny lub wygasł`, HTTP 401 — to nie jest sprawa hasła). Ustawienia → „Zmień token” (`ACT.cloudToken`) sprawdza nowy token zapytaniem GET i podmienia tylko `CLOUD.token`; `key` i `base` zostają, więc hasło nie jest potrzebne. Nie radź rozłączania połączonego urządzenia — po „Rozłącz” klucz znika i zostaje tylko hasło.
+
 ### Kolejne urządzenie (link + kod)
 
 Ustawienia → „Dodaj urządzenie” na urządzeniu już połączonym (`ACT.cloudAdd`, `linkMake`): repozytorium, token i klucz szyfrowania są szyfrowane AES-GCM kluczem z jednorazowego 8-znakowego kodu (PBKDF2) i pokazane jako link `…/#polacz=<dane>` (bez kodu QR — użytkowniczka go nie chce). Nowe urządzenie otwiera link albo wkleja go w Ustawienia → „Mam link z innego urządzenia” (`ACT.cloudJoin`, `linkOpen`) i wpisuje kod; dalej działa zwykłe `cloudConnect`.

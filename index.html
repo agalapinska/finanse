@@ -1473,12 +1473,12 @@ function cloudCard(){
   if(!CLOUD)return`<section class="card"><div class="h"><span>Synchronizacja urządzeń</span></div>
     <p class="sub" style="margin-top:0">Te same dane w telefonie i w komputerze. Aplikacja trzyma zaszyfrowaną kopię w Twoim prywatnym repozytorium GitHub — bez hasła, które znają tylko Twoje urządzenia, nikt jej nie odczyta.</p>
     <div class="btns"><button class="btn sm primary" data-act="cloudOn">Połącz to urządzenie</button><button class="btn sm ghost" data-act="cloudJoin">Mam link z innego urządzenia</button>${bak?'<button class="btn sm ghost" data-act="cloudBak">Przywróć kopię</button>':''}</div></section>`;
-  const d=cloudDirty();
+  const d=cloudDirty(),tok=/token/.test(CL.err);
   return`<section class="card"><div class="h"><span>Synchronizacja urządzeń</span>${CL.err?'<span class="badge warn">błąd</span>':d?'<span class="badge">czeka na wysłanie</span>':'<span class="badge soft">zsynchronizowane</span>'}</div>
     <div class="kv"><span>Repozytorium</span><span class="am">${esc(CLOUD.repo)}</span></div>
     <div class="kv"><span>Ostatnia synchronizacja</span><span class="am">${tsLabel(CL.at)}</span></div>
-    ${CL.err?`<div class="note warn">Nie udało się zsynchronizować: ${esc(CL.err)}. Dane na tym urządzeniu są bezpieczne.</div>`:''}
-    <div class="btns"><button class="btn sm primary" data-act="cloudNow">Synchronizuj teraz</button><button class="btn sm ghost" data-act="cloudAdd">Dodaj urządzenie</button>${bak?'<button class="btn sm ghost" data-act="cloudBak">Przywróć kopię</button>':''}<button class="btn sm del" data-act="cloudOff">Rozłącz</button></div></section>`;
+    ${CL.err?`<div class="note warn">Nie udało się zsynchronizować: ${esc(CL.err)}. Dane na tym urządzeniu są bezpieczne.${tok?' Wygeneruj nowy token na GitHubie i wybierz „Zmień token” — hasła szyfrowania nie trzeba podawać. Nie rozłączaj urządzenia: klucz do danych jest zapisany tutaj.':''}</div>`:''}
+    <div class="btns"><button class="btn sm primary" data-act="${tok?'cloudToken':'cloudNow'}">${tok?'Zmień token':'Synchronizuj teraz'}</button>${tok?'<button class="btn sm ghost" data-act="cloudNow">Synchronizuj teraz</button>':''}<button class="btn sm ghost" data-act="cloudAdd">Dodaj urządzenie</button>${tok?'':'<button class="btn sm ghost" data-act="cloudToken">Zmień token</button>'}${bak?'<button class="btn sm ghost" data-act="cloudBak">Przywróć kopię</button>':''}<button class="btn sm del" data-act="cloudOff">Rozłącz</button></div></section>`;
 }
 
 /* ---------- widok: nagłówek, nawigacja ---------- */
@@ -2878,6 +2878,19 @@ const ACT={
         const btn=$('#sheet button[type=submit]');btn.disabled=true;
         linkOpen(got||linkCode(v.link),v.pin).then(c=>{LINK_IN='';$('#sheet').close();cloudConnect(c)},()=>{
           btn.disabled=false;const w=$('#sheet .fld[data-k="pin"]');if(!w)return;w.classList.add('err');$('.e',w)?.remove();w.insertAdjacentHTML('beforeend','<span class="e">Kod nie pasuje do linku. Sprawdź go na tamtym urządzeniu — po ponownym otwarciu okna kod jest nowy.</span>')});
+        return false;
+      }});
+  },
+  /* Token GitHuba wygasa; klucz szyfrowania zostaje na urządzeniu, więc wymiana tokenu nie wymaga hasła ani rozłączania. */
+  cloudToken(){
+    if(!CLOUD)return;
+    sheet({title:'Zmień token',desc:'Wygeneruj na GitHubie nowy token z dostępem do tego samego repozytorium (uprawnienie Contents: Read and write) i wklej go tutaj. Hasła szyfrowania nie trzeba podawać — klucz do danych zostaje na tym urządzeniu.',
+      fields:[{k:'token',label:'Nowy token dostępu',type:'pass',req:1,ph:'github_pat_…'}],submit:'Zapisz',
+      onSubmit(v){
+        const btn=$('#sheet button[type=submit]'),old=CLOUD.token;btn.disabled=true;CLOUD.token=v.token.trim();
+        cloudApi('GET').then(r=>{cloudDeny(r);cloudStore();CL.err='';$('#sheet').close();toast('Token zmieniony');cloudSync(true)}).catch(e=>{
+          if(CLOUD)CLOUD.token=old;btn.disabled=false;const w=$('#sheet .fld[data-k="token"]');if(!w)return;
+          w.classList.add('err');$('.e',w)?.remove();w.insertAdjacentHTML('beforeend',`<span class="e">Ten token nie działa: ${esc(e instanceof TypeError?'brak połączenia z GitHubem':e.message)}.</span>`)});
         return false;
       }});
   },
