@@ -1979,8 +1979,8 @@ function bilansCard(ym){
     ${over>0.5?kv('Wydane ponad limity i bez limitu','−'+zl(over),'limity do poprawy są niżej'):''}
     ${once>0.5?kv('Wydatki jednorazowe','−'+zl(once)):''}
     ${Math.abs(rest)>0.5?kv('Faktyczne kwoty rat i opłat',signed(rest),'różnica między planem a tym, co zapłacone'):''}
-    <div class="kv total"><span>Prognoza na koniec okresu</span><span class="am num" ${pc.after<0?'style="color:var(--danger)"':''}>${signed(pc.after)}</span></div>`:''}
-    <div class="meta">${bl.net<0?'Stałe wpływy nie pokrywają rat, opłat i limitów — różnicę pokryją nadwyżki albo niższe limity. ':''}${show?'Prognoza zakłada, że zapłacisz wszystko i wykorzystasz limity do końca. ':'To plan: co zostanie, jeśli zapłacisz wszystko i wykorzystasz limity. '}Ile masz na koncie dziś, pokazuje Start.</div></section>`;
+    <div class="kv total"><span>Wpływy okresu minus wydatki okresu</span><span class="am num">${signed(pc.after)}</span></div>`:''}
+    <div class="meta">${bl.net<0?'Stałe wpływy nie pokrywają rat, opłat i limitów — różnicę pokryją nadwyżki albo niższe limity. ':''}${show?`To nie jest stan konta. ${pc.after<0?'Minus znaczy, że w tym okresie wydajesz więcej, niż w nim wpływa — różnicę pokrywa to, co było na koncie na początku okresu. ':''}`:'To plan: co zostanie, jeśli zapłacisz wszystko i wykorzystasz limity. '}Czy wystarczy pieniędzy na koncie, pokazuje „Do wydania” na Starcie.</div></section>`;
 }
 /* Limity do poprawy: przekroczone teraz, za niskie albo za wysokie względem zamkniętych okresów, oraz kategorie bez limitu. Propozycja zaokrąglona w górę do 50 zł. */
 function limFix(ym){
