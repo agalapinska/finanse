@@ -19,6 +19,8 @@ const OLD={v:2,updatedAt:1700000000000,createdYM:'2026-01',settings:{theme:'ligh
   debtEvents:[],goalEvents:[],reservePays:[],history:{},goals:{cushion:{cash:100,account:200},jar:{name:'Cel',target:1000,balance:10,monthly:50,day:null},assets:[{id:'as1',name:'Złoto',qty:1,unit:'g',value:null}]}};
 const b=await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{channel:'chrome'}).catch(()=>chromium.launch());
 const page=await b.newPage({viewport:{width:390,height:844}});const errs=[];let fail=0;
+/* zakładki spoza pierwszej piątki są pod „Więcej” (arkusz na telefonie) */
+const goTab=async t=>{const s=`#nav>[data-tab=${t}],#hdr [data-tab=${t}]`;if(await page.locator(s).count())await page.click(s);else{await page.click('#nav .navmore');await page.click(`#sheet .morelist [data-tab=${t}]`)}};
 page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
 const ok=(c,m)=>{if(!c)fail++;console.log((c?'ok    ':'BŁĄD  ')+m)},S=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('finanse-domowe-v1')));
 await page.goto(URL);await page.evaluate(d=>localStorage.setItem('finanse-domowe-v1',d),JSON.stringify(OLD));await page.reload();
@@ -27,12 +29,12 @@ ok(s.debts.length===1&&s.items.length===3&&s.expenses.length===1&&s.months['2026
 ok(s.updatedAt===OLD.updatedAt,'samo otwarcie nie zmienia znacznika danych');
 ok(s.card&&s.card.on===false&&Array.isArray(s.cardPays)&&s.sync&&s.sync.last==='','nowe pola dodane z wartościami domyślnymi');
 ok(Array.isArray(s.rules)&&s.rules.length>0&&s.learn&&s.dismissed&&s.settings.split.length===3&&s.categories.every(c=>c.b),'transakcje: reguły, koszyki i plan podziału dodane do starego zapisu');
-for(const t of['transakcje','historia','budzet','potrzeby','dlugi','cele','ustawienia','start']){await page.click(`#nav [data-tab=${t}],#hdr [data-tab=${t}]`);await page.waitForTimeout(60)}
+for(const t of['platnosci','historia','budzet','potrzeby','dlugi','cele','ustawienia','start']){await goTab(t);await page.waitForTimeout(60)}
 await page.click('#hdr [data-tab=ustawienia]');await page.click('[data-act=setCard]');await page.check('#f_on');await page.fill('#f_target','3000');await page.fill('#f_due','14');await page.click('#sheet button[type=submit]');
 await page.click('nav [data-tab=start]');await page.fill('#qAmt','20');await page.click('.chip[data-cat=zycie]');
 s=await S();ok(s.card.on&&s.expenses.length===2&&s.expenses[1].card===true,'tryb karty: wydatek oznaczony „kartą”');
 await page.click('nav [data-tab=dlugi]');ok((await page.innerText('#view')).includes('Do odłożenia na spłatę'),'widget karty widoczny w Długach');
-for(const t of['transakcje','historia','budzet','potrzeby','dlugi','cele','ustawienia','start']){await page.click(`#nav [data-tab=${t}],#hdr [data-tab=${t}]`);await page.waitForTimeout(60)}
+for(const t of['platnosci','historia','budzet','potrzeby','dlugi','cele','ustawienia','start']){await goTab(t);await page.waitForTimeout(60)}
 await page.click('nav [data-tab=budzet]');const [dl]=await Promise.all([page.waitForEvent('download'),page.click('[data-act=exportMonth]')]);
 const csv=await readFile(await dl.path(),'utf8');
 ok(csv.startsWith('\ufeffData;Typ;Kategoria;Opis;Kwota;')&&/;Zakup;Życie;;20;karta kredytowa;zapłacone;/.test(csv)&&/;Koszt stały;Dom;Czynsz;900;/.test(csv)&&/;Wpływ;Dochód stały;Pensja;5000;/.test(csv),'tabela miesiąca: zakupy, koszty stałe i wpływy w CSV');
@@ -51,7 +53,7 @@ r=await page.evaluate(c=>{const r=importRevolut(c);return{added:r.added,dup:r.du
 ok(r.added===0&&r.dup===4,'import CSV: ponowny import niczego nie dubluje');
 s=await S();ok(s.ledger.length===4&&s.ledger.filter(l=>l.exp).length===2&&s.ledger.some(l=>l.type==='wewn')&&s.ledger.some(l=>l.type==='wplyw'),'historia: każda operacja z wyciągu, wydatki powiązane z budżetem');
 await page.evaluate(()=>{for(const e of S.expenses)if(!e.src)e.sw=true});
-await page.click('#nav [data-tab=transakcje]');await page.click('[data-act=txSeg][data-s=lista]');await page.click('.txbar [data-act=review]');
+await page.evaluate(()=>ACT.txSeg({s:'lista'}));await page.click('.txbar [data-act=review]');
 await page.keyboard.press('ArrowRight');await page.waitForTimeout(350);await page.keyboard.press('ArrowLeft');await page.waitForTimeout(350);await page.click('[data-act=revClose]');
 s=await S();const imp=s.expenses.slice(before);
 ok(imp.length===2&&imp.every(e=>e.rev&&e.src==='rev')&&imp.filter(e=>e.b==='n').length===1&&imp.filter(e=>e.b==='w').length===1&&Object.keys(s.learn).length===2,'przegląd: koszyki przypisane i zapamiętane');
@@ -65,14 +67,14 @@ ok(imp.length===2&&imp.every(e=>e.rev&&e.src==='rev')&&imp.filter(e=>e.b==='n').
   c.setPointerCapture=()=>{};ev('pointerdown',y);ev('pointermove',y-120);const lit=document.querySelector('#rvb_o').classList.contains('on');ev('pointerup',y-120);await wait(320);
   const drag=b2.b==='o',st=monthStats(ym),stat=Math.abs(st.o-o0-66)<0.01&&Math.abs(st.s-s0)<0.01;
   ACT.revUndo();const undo=b2.b!=='o';ACT.revClose();
-  U.tab='transakcje';U.tx.seg='lista';U.tx.b='o';render();const tiles=[...document.querySelectorAll('#txGrid .tile.b-o')].length;U.tx.b='';U.tx.seg='sum';render();const row=/poza planem/.test(document.querySelector('#view').innerHTML);
-  S.expenses=S.expenses.filter(e=>e!==a&&e!==b2);delete S.learn[mkey(a.note)];delete S.learn[mkey(b2.note)];U.tx.seg='lista';save();render();
+  U.tab='historia';U.h.seg='kafle';U.tx.b='o';render();const tiles=[...document.querySelectorAll('#txGrid .tile.b-o')].length;U.tx.b='';U.h.seg='wnioski';render();const row=/bez celu/.test(document.querySelector('#view').innerHTML);
+  S.expenses=S.expenses.filter(e=>e!==a&&e!==b2);delete S.learn[mkey(a.note)];delete S.learn[mkey(b2.note)];U.h.seg='kafle';save();render();
   return{key,lit,drag,stat,undo,tiles:tiles===1,row}});
 ok(Object.values(rr).every(Boolean),'przegląd: w górę = „inne” (klawisz i przeciągnięcie, cofnięcie, osobno od oszczędności)'+(Object.values(rr).every(Boolean)?'':': '+JSON.stringify(rr)))}
 await page.click('#nav [data-tab=historia]');
 r=await page.evaluate(()=>{const l=S.ledger.find(x=>x.exp),n=S.expenses.length;CHG.ledCat({id:l.id},{value:''});const off=S.expenses.length===n-1&&!l.inB;CHG.ledCat({id:l.id},{value:S.categories[1].id});return off&&S.expenses.length===n&&l.inB&&S.expenses.find(e=>e.lid===l.id).cat===S.categories[1].id});
 ok(r,'historia: zmiana kategorii zdejmuje wydatek z budżetu i przywraca go');
-await page.click('#nav [data-tab=transakcje]');await page.click('[data-act=txSeg][data-s=wnioski]');await page.click('[data-act=txSeg][data-s=sum]');
+await page.click('#nav [data-tab=historia]');await page.click('[data-act=hSeg][data-s=wnioski]');await page.click('[data-act=hSeg][data-s=ubezp]');await page.click('[data-act=hSeg][data-s=ops]');
 r=await page.evaluate(()=>{
   S.plans.push({id:'pt',name:'Test',budget:100,from:'2026-01-01',to:'2026-01-31',note:''});const l=S.ledger.find(x=>x.amount<0&&x.type==='zakup'),n=S.ledger.length;l.plan='pt';ledSyncAll(S);
   const sumOk=planSum('pt')===-l.amount&&S.expenses.find(e=>e.lid===l.id).plan==='pt';
@@ -113,7 +115,7 @@ r=await page.evaluate(()=>{
   S.needs.push({id:'n1',group:'Chemia',name:'Płyn',unit:'ml',lead:5,buys:[{id:'b1',date:'2026-01-01',qty:1000,price:20,end:'2026-01-31'},{id:'b2',date:iso(new Date(Date.now()-28*864e5)),qty:1000,price:20,end:''}]});
   const ns=needStat(S.needs[0]);res.need=Math.round(ns.costM)===20&&ns.left!=null&&ns.left<=5&&notifs().some(x=>/Płyn/.test(x.t));
   {const nn={id:'n2',group:'Chemia',name:'Mydło',unit:'ml',lead:5,buys:[]};S.needs.push(nn);ACT.needBuy({id:'n2'});let f2=document.querySelector('#sheet form');f2.elements.date.value='2026-10-01';f2.requestSubmit();ACT.needBuy({id:'n2'});f2=document.querySelector('#sheet form');f2.elements.date.value='2026-10-21';f2.requestSubmit();const s2=needStat(nn);res.open=nn.buys.length===2&&nn.buys[0].end==='2026-10-21'&&s2.avgDays===20&&s2.endEst==='2026-11-10'&&!('price' in nn.buys[1]);U.tab='potrzeby';render();res.openUi=/Otworzyłam/.test(document.querySelector('#view').innerHTML)&&!/Kupiłam/.test(document.querySelector('#view').innerHTML)}
-  for(const t of Object.keys(VIEWS)){U.tab=t;for(const sg of['sum','lista','wnioski','ubezp']){U.tx.seg=sg;render()}}
+  for(const t of Object.keys(VIEWS)){U.tab=t;for(const sg of['ops','wnioski','plany','ubezp','kafle']){U.h.seg=sg;render()}U.h.seg='ops';}
   res.foot=estimateNext().total>0;return res});
 ok(Object.values(r).every(Boolean),'opłaty stałe, ubezpieczenia, spłata karty, rodzaje dochodu, potrzeby i powiadomienia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
 r=await page.evaluate(()=>{
@@ -124,7 +126,7 @@ r=await page.evaluate(()=>{
   const n=S.expenses.length;ACT.offEdit({kind:'out'});f=document.querySelector('#sheet form');f.amount.value='40';f.cat.value=S.categories[0].id;f.note.value='targ';f.requestSubmit();
   res.off=S.off.length===1&&S.expenses.length===n+1&&S.expenses.some(e=>e.off&&e.amount===40);
   ACT.offEdit({kind:'in'});f=document.querySelector('#sheet form');f.amount.value='10000';f.note.value='projekt';f.requestSubmit();res.offIn=S.off.length===2&&S.expenses.length===n+1;
-  for(const t of['budzet','start','transakcje']){U.tab=t;U.tx.seg='wnioski';render()}res.tip=document.querySelector('#view').innerHTML.includes('Tip na następny miesiąc');U.tab='historia';render();
+  for(const t of['budzet','start','historia']){U.tab=t;U.h.seg='wnioski';render()}res.tip=document.querySelector('#view').innerHTML.includes('Wskazówka na następny okres');U.tab='historia';render();
   U.tab='budzet';render();res.card=document.querySelector('#view').innerHTML.includes('Gotówka i vouchery');return res});
 ok(Object.values(r).every(Boolean),'budżet: założone/wydano/szacowane, zmiana ceny opłaty stałej, poza obiegiem'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
 r=await page.evaluate(()=>{
@@ -180,7 +182,7 @@ r=await page.evaluate(()=>{
     U.tab='budzet';render();res.chip=/do wydania w okresie/.test(document.querySelector('#hdr').innerHTML);U.tab='start';render();res.chipStart=!/do wydania w okresie/.test(document.querySelector('#hdr').innerHTML)&&/Razem na kontach/.test(document.querySelector('#view').innerHTML)&&!/class="flow"/.test(document.querySelector('#view').innerHTML)&&/class="flow"/.test(vBudzet());
     const nc={id:'limC',name:'Bez limitu test',b:'w'};S.categories.push(nc);U.tab='budzet';render();const hasBtn=!!document.querySelector('[data-act=limitAdd][data-cat=limC]');ACT.limitAdd({cat:'limC'});const f=document.querySelector('#sheet form');f.elements.amount.value='250';f.requestSubmit();
     res.limit=hasBtn&&budget(ym).cats.find(k=>k.id==='limC').varLimit===250}
-  U.tab='transakcje';U.tx.seg='wnioski';render();res.impCard=document.querySelector('#view').innerHTML.includes('data-chart="imp"');
+  U.tab='historia';U.h.seg='wnioski';render();res.impCard=document.querySelector('#view').innerHTML.includes('data-chart="imp"');
   U.tab='start';render();return res});
 ok(Object.values(r).every(Boolean),'inwestycje (pozycja, pula, rozdzielenie, wycena, widget w Celach), duplikaty, rata z Historii zamiast odhaczenia'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
 /* Płatności: wszystkie koszty stałe na liście, stuknięcie = edycja (nazwa, kwota, termin), kratka = zapłacone */
@@ -238,7 +240,7 @@ r=await page.evaluate(async()=>{
   const mp=S.expenses.filter(e=>e.sp).sort((a,b)=>a.amount-b.amount);
   res.man=mp.length===2&&!S.expenses.some(e=>e.id==='me1')&&mp[0].amount===15&&mp[0].b==='w'&&mp[0].note==='Targ — kwiaty'&&mp[1].amount===45&&mp[1].b==='n'&&mp[1].sw===true;
   const st=monthStats(ymNow());res.stats=st.w>=15;
-  U.tab='transakcje';U.tx.seg='lista';render();U.tab='historia';render();U.tab='start';render();return res});
+  U.tab='historia';U.h.seg='kafle';render();U.h.seg='ops';render();U.tab='start';render();return res});
 ok(Object.values(r).every(Boolean),'podział kwoty: Historia i lista (reszta liczy się sama, koszyk części, cofnięcie, błędy), przegląd (części jako karty, cofanie), wydatek ręczny'+(Object.values(r).every(Boolean)?'':': '+JSON.stringify(r)));
 await page.evaluate(()=>{localStorage.clear();location.hash='start'});await page.reload();
 ok(/pierwsze kroki/i.test(await page.innerText('#view')),'pusta aplikacja startuje');
